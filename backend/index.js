@@ -12,8 +12,14 @@ const YTMusic = require('ytmusic-api');
 const { execFile } = require('child_process');
 const { request: undiciRequest } = require('undici');
 
-// Video ID validation: exactly 11 valid base64url characters
+// Track ID validation: 11-char YouTube ID or Audius "aud_<id>"
 const VIDEO_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/;
+const AUDIUS_ID_REGEX = /^aud_[a-zA-Z0-9_-]{3,20}$/;
+const AUDIUS_API = 'https://api.audius.co';
+
+function isValidTrackId(id) {
+  return Boolean(id && (VIDEO_ID_REGEX.test(id) || AUDIUS_ID_REGEX.test(id)));
+}
 
 // Strict extraction deadlines to prevent 504 Gateway Timeouts
 const TOTAL_EXTRACTION_TIMEOUT_MS = 20000; // 20 seconds max total extraction budget
@@ -363,9 +369,51 @@ function getStreamUrl(videoId) {
   return extractionPromise;
 }
 
+async function fetchAudiusJson(urlPath) {
+  const resp = await undiciRequest(`${AUDIUS_API}${urlPath}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json', 'User-Agent': 'WaveX/1.0' },
+  });
+  const text = await resp.body.text();
+  if (resp.statusCode >= 400) throw new Error(`Audius HTTP ${resp.statusCode}`);
+  const json = JSON.parse(text);
+  return Array.isArray(json.data) ? json.data : [];
+}
+
+function mapAudiusTrack(t) {
+  const trackId = `aud_${t.id}`;
+  const art = t.artwork || {};
+  const cover = art['1000x1000'] || art['480x480'] || art['150x150'] || '';
+  return {
+    id: trackId,
+    title: t.title || 'Unknown Title',
+    artist: (t.user && t.user.name) || 'Audius Artist',
+    album: t.genre || 'Audius',
+    genre: t.genre || 'Music',
+    duration: t.duration || 0,
+    cover,
+    src: `${API_BASE_URL}/api/stream?videoId=${trackId}`,
+  };
+}
+
+async function resolveAudiusStreamUrl(audiusId) {
+  const directUrl = `${AUDIUS_API}/v1/tracks/${encodeURIComponent(audiusId)}/stream?app_name=WaveX`;
+  const resp = await undiciRequest(directUrl, {
+    method: 'GET',
+    headers: { 'User-Agent': 'WaveX/1.0', Range: 'bytes=0-0' },
+  });
+  if (resp.body && typeof resp.body.destroy === 'function') resp.body.destroy();
+  const resolved = resp.headers['location'] || directUrl;
+  streamUrlCache.set(`aud_${audiusId}`, {
+    url: resolved,
+    expires: Date.now() + 50 * 60 * 1000,
+  });
+  return resolved;
+}
+
 function getStreamUrl(videoId) {
-  if (!VIDEO_ID_REGEX.test(videoId)) {
-    const badIdErr = new Error(`Invalid YouTube video ID format: ${videoId}`);
+  if (!isValidTrackId(videoId)) {
+    const badIdErr = new Error(`Invalid track ID format: ${videoId}`);
     badIdErr.status = 400;
     return Promise.reject(badIdErr);
   }
@@ -380,7 +428,10 @@ function getStreamUrl(videoId) {
     return inFlightExtractions.get(videoId);
   }
 
-  const extractionPromise = extractStreamUrlInternal(videoId).finally(() => {
+  const extractionPromise = (AUDIUS_ID_REGEX.test(videoId)
+    ? resolveAudiusStreamUrl(videoId.slice(4))
+    : extractStreamUrlInternal(videoId)
+  ).finally(() => {
     inFlightExtractions.delete(videoId);
   });
 
@@ -488,32 +539,45 @@ app.get('/api/search', async (req, res) => {
   }
 
   try {
-    const results = await ytmusic.searchSongs(query);
+    // Use Audius API first for 24/7 datacenter-friendly streaming without YouTube IP blocks
+    let tracks = [];
+    try {
+      const qLower = query.toLowerCase();
+      const audiusPath =
+        qLower.includes('trending') || qLower.includes('top 50')
+          ? '/v1/tracks/trending?limit=15&app_name=WaveX'
+          : `/v1/tracks/search?query=${encodeURIComponent(query)}&limit=15&app_name=WaveX`;
+      const audiusRows = await fetchAudiusJson(audiusPath);
+      tracks = audiusRows.filter((t) => t && t.id && t.is_streamable !== false).map(mapAudiusTrack);
+    } catch (audErr) {
+      console.warn('[Audius Search Fallback]', audErr.message);
+    }
 
-    const tracks = results.map(v => {
-      let artistName = "Unknown Artist";
-      if (typeof v.artist === 'string') artistName = v.artist;
-      else if (v.artist && typeof v.artist.name === 'string') artistName = v.artist.name;
-      else if (Array.isArray(v.artists)) artistName = v.artists.map(a => a.name).join(", ");
-      else if (v.author) artistName = typeof v.author === 'string' ? v.author : v.author.name;
+    if (tracks.length === 0) {
+      const results = await ytmusic.searchSongs(query);
+      tracks = results.map(v => {
+        let artistName = "Unknown Artist";
+        if (typeof v.artist === 'string') artistName = v.artist;
+        else if (v.artist && typeof v.artist.name === 'string') artistName = v.artist.name;
+        else if (Array.isArray(v.artists)) artistName = v.artists.map(a => a.name).join(", ");
+        else if (v.author) artistName = typeof v.author === 'string' ? v.author : v.author.name;
 
-      return {
-        id: v.videoId,
-        title: v.name || v.title || "Unknown Title",
-        artist: artistName || "Unknown Artist",
-        album: v.album ? (typeof v.album === 'string' ? v.album : v.album.name) : "YouTube Release",
-        genre: "Music",
-        duration: v.duration || 0,
-        cover: getHighResCover(v.thumbnails, v.videoId),
-        src: `${API_BASE_URL}/api/stream?videoId=${v.videoId}`,
-      };
-    });
+        return {
+          id: v.videoId,
+          title: v.name || v.title || "Unknown Title",
+          artist: artistName || "Unknown Artist",
+          album: v.album ? (typeof v.album === 'string' ? v.album : v.album.name) : "YouTube Release",
+          genre: "Music",
+          duration: v.duration || 0,
+          cover: getHighResCover(v.thumbnails, v.videoId),
+          src: `${API_BASE_URL}/api/stream?videoId=${v.videoId}`,
+        };
+      });
+    }
 
     // Pre-warm stream URLs for top 4 search results in background to cut play latency
-    if (upstreamRateLimitUntil <= Date.now()) {
-      const topIds = tracks.slice(0, 4).map(t => t.id).filter(id => id && VIDEO_ID_REGEX.test(id));
-      Promise.allSettled(topIds.map(id => getStreamUrl(id))).catch(() => {});
-    }
+    const topIds = tracks.slice(0, 4).map(t => t.id).filter(id => isValidTrackId(id));
+    Promise.allSettled(topIds.map(id => getStreamUrl(id))).catch(() => {});
 
     res.json(tracks);
   } catch (err) {
@@ -571,7 +635,7 @@ function buildCdnHeaders(req) {
 
 app.head('/api/stream', async (req, res) => {
   const videoId = req.query.videoId;
-  if (!videoId || !VIDEO_ID_REGEX.test(videoId)) {
+  if (!isValidTrackId(videoId)) {
     return res.status(400).end();
   }
 
@@ -730,8 +794,8 @@ async function streamChunkedToResponse(req, res, initialUrl, videoId, startByte)
 
 app.get('/api/stream/prefetch', async (req, res) => {
   const videoId = req.query.videoId;
-  if (!videoId || !VIDEO_ID_REGEX.test(videoId)) {
-    return res.status(400).json({ error: 'A valid 11-character videoId is required.' });
+  if (!isValidTrackId(videoId)) {
+    return res.status(400).json({ error: 'A valid track ID is required.' });
   }
   getStreamUrl(videoId).catch(() => {});
   res.json({ queued: true, videoId });
@@ -739,8 +803,8 @@ app.get('/api/stream/prefetch', async (req, res) => {
 
 app.get('/api/stream', async (req, res) => {
   const videoId = req.query.videoId;
-  if (!videoId || !VIDEO_ID_REGEX.test(videoId)) {
-    return res.status(400).json({ error: 'A valid 11-character videoId is required.' });
+  if (!isValidTrackId(videoId)) {
+    return res.status(400).json({ error: 'A valid track ID is required.' });
   }
   const rangeHeader = req.headers['range'];
   console.log(`[Stream Req] ${videoId} | Range: ${rangeHeader || 'none'} | UA: ${(req.headers['user-agent'] || '').slice(0, 40)}`);
@@ -821,8 +885,8 @@ app.get('/api/stream', async (req, res) => {
 app.get('/api/download', async (req, res) => {
   const videoId = req.query.videoId;
   const title = req.query.title || 'WaveX Track';
-  if (!videoId || !VIDEO_ID_REGEX.test(videoId)) {
-    return res.status(400).json({ error: 'A valid 11-character videoId is required.' });
+  if (!isValidTrackId(videoId)) {
+    return res.status(400).json({ error: 'A valid track ID is required.' });
   }
 
   try {
