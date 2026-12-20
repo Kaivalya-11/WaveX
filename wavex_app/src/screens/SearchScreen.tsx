@@ -1,9 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated,
-  Easing,
   FlatList,
-  Image,
   LayoutAnimation,
   Platform,
   ScrollView,
@@ -14,10 +11,9 @@ import {
   UIManager,
   View,
 } from 'react-native';
-import { ArrowUpDown, LayoutGrid, List, Pause, Play, Search as SearchIcon, X } from 'lucide-react-native';
+import { ArrowsDownUp, MagnifyingGlass, X } from 'phosphor-react-native';
 import { Track } from '../types/music';
-import { CORE_TRACKS, getFallbackCover, getHighResCoverUrl } from '../lib/mediaAssets';
-import { fetchFeaturedTracks, searchTracks } from '../services/api';
+import { searchTracks } from '../services/api';
 import { usePlayer } from '../context/PlayerContext';
 import { useTheme } from '../context/ThemeContext';
 import { FONT_SANS, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
@@ -31,158 +27,52 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 const QUICK_TAGS = ['Arijit Singh', 'The Weeknd', 'Karan Aujla', 'Lo-Fi Beats', 'Sushin Shyam', 'Synthwave'];
 
 type FilterMode = 'songs' | 'artists';
-type ViewMode = 'grid' | 'list';
 
 interface SearchScreenProps {
   initialQuery?: string;
   onAddToPlaylist: (track: Track) => void;
 }
 
-function GridCoverTile({
-  item,
-  index,
-  isActive,
-  isPlaying,
-  onPress,
-  onLongPress,
-}: {
-  item: Track;
-  index: number;
-  isActive: boolean;
-  isPlaying: boolean;
-  onPress: () => void;
-  onLongPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const [imgUri, setImgUri] = useState(() => getHighResCoverUrl(item.cover, item.id));
-  const fade = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(0.94)).current;
-
-  useEffect(() => {
-    setImgUri(getHighResCoverUrl(item.cover, item.id));
-  }, [item.cover, item.id]);
-
-  useEffect(() => {
-    const delay = Math.min(index, 12) * 30;
-    Animated.parallel([
-      Animated.timing(fade, {
-        toValue: 1,
-        duration: 280,
-        delay,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.spring(scale, {
-        toValue: 1,
-        friction: 7,
-        tension: 70,
-        delay,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [fade, index, scale]);
-
-  return (
-    <Animated.View style={[styles.gridTileWrap, { opacity: fade, transform: [{ scale }] }]}>
-      <TouchableOpacity
-        style={[
-          styles.gridTile,
-          {
-            backgroundColor: colors.surface,
-            borderColor: isActive ? colors.accent : colors.border,
-          },
-        ]}
-        activeOpacity={0.82}
-        onPress={onPress}
-        onLongPress={onLongPress}
-      >
-        <Image
-          source={{ uri: imgUri }}
-          style={styles.gridImage}
-          resizeMode="cover"
-          onError={() => {
-            const fallback = getFallbackCover(item.id);
-            if (imgUri !== fallback) setImgUri(fallback);
-          }}
-        />
-        {isActive && (
-          <View style={[styles.gridActiveBadge, { backgroundColor: colors.accent }]}>
-            {isPlaying ? (
-              <Pause size={12} color={colors.textOnAccent} fill={colors.textOnAccent} />
-            ) : (
-              <Play size={12} color={colors.textOnAccent} fill={colors.textOnAccent} />
-            )}
-          </View>
-        )}
-      </TouchableOpacity>
-    </Animated.View>
-  );
-}
-
 export function SearchScreen({ initialQuery = '', onAddToPlaylist }: SearchScreenProps) {
-  const { currentTrack, isPlaying, likedIds, playTrack, toggleLike } = usePlayer();
+  const { currentTrack, isPlaying, likedIds, recentlyPlayed, playTrack, toggleLike } = usePlayer();
   const { colors } = useTheme();
   const [query, setQuery] = useState(initialQuery);
-  const [recommended, setRecommended] = useState<Track[]>(CORE_TRACKS);
-  const [results, setResults] = useState<Track[]>(CORE_TRACKS);
+  const [results, setResults] = useState<Track[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filterMode, setFilterMode] = useState<FilterMode>('songs');
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [sortAsc, setSortAsc] = useState(false);
   const searchSeqRef = useRef(0);
 
   const cardStyle = getCardStyle(colors);
 
-  // Load rich recommended tracks so the grid is always vibrant and full
-  useEffect(() => {
-    let active = true;
-    fetchFeaturedTracks()
-      .then((tracks) => {
-        if (!active || tracks.length === 0) return;
-        const seen = new Set(tracks.map((t) => t.id));
-        const merged = [...tracks, ...CORE_TRACKS.filter((c) => !seen.has(c.id))].slice(0, 18);
-        setRecommended(merged);
-        if (!query.trim()) {
-          setResults(merged);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const runSearch = useCallback(
-    async (text: string) => {
-      const q = text.trim();
-      const seq = ++searchSeqRef.current;
-      if (!q) {
-        setResults(recommended);
-        setLoading(false);
-        setError(null);
-        return;
-      }
-      setLoading(true);
+  const runSearch = useCallback(async (text: string) => {
+    const q = text.trim();
+    const seq = ++searchSeqRef.current;
+    if (!q) {
+      setResults([]);
+      setLoading(false);
       setError(null);
-      try {
-        const tracks = await searchTracks(q);
-        if (seq === searchSeqRef.current) {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          setResults(tracks);
-        }
-      } catch (err) {
-        if (seq === searchSeqRef.current) {
-          setError(err instanceof Error ? err.message : 'Search failed.');
-        }
-      } finally {
-        if (seq === searchSeqRef.current) {
-          setLoading(false);
-        }
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const tracks = await searchTracks(q);
+      if (seq === searchSeqRef.current) {
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        setResults(tracks);
       }
-    },
-    [recommended]
-  );
+    } catch (err) {
+      if (seq === searchSeqRef.current) {
+        setError(err instanceof Error ? err.message : 'Search failed.');
+      }
+    } finally {
+      if (seq === searchSeqRef.current) {
+        setLoading(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     if (initialQuery) {
@@ -195,7 +85,7 @@ export function SearchScreen({ initialQuery = '', onAddToPlaylist }: SearchScree
     const trimmed = query.trim();
     if (!trimmed) {
       searchSeqRef.current++;
-      setResults(recommended);
+      setResults([]);
       setLoading(false);
       setError(null);
       return;
@@ -207,10 +97,13 @@ export function SearchScreen({ initialQuery = '', onAddToPlaylist }: SearchScree
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [query, recommended, runSearch]);
+  }, [query, runSearch]);
+
+  const isSearching = query.trim().length > 0;
 
   const displayedResults = useMemo(() => {
-    const list = [...results];
+    const base = isSearching ? results : recentlyPlayed;
+    const list = [...base];
     if (sortAsc) {
       list.sort((a, b) =>
         filterMode === 'artists'
@@ -219,12 +112,7 @@ export function SearchScreen({ initialQuery = '', onAddToPlaylist }: SearchScree
       );
     }
     return list;
-  }, [filterMode, results, sortAsc]);
-
-  const handleToggleView = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setViewMode((v) => (v === 'grid' ? 'list' : 'grid'));
-  };
+  }, [filterMode, isSearching, recentlyPlayed, results, sortAsc]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
@@ -244,7 +132,7 @@ export function SearchScreen({ initialQuery = '', onAddToPlaylist }: SearchScree
           }}
           accessibilityLabel="Toggle alphabetical sort"
         >
-          <ArrowUpDown size={17} color={sortAsc ? colors.textOnAccent : colors.text} />
+          <ArrowsDownUp size={17} color={sortAsc ? colors.textOnAccent : colors.text} weight="bold" />
         </TouchableOpacity>
 
         <View
@@ -294,26 +182,13 @@ export function SearchScreen({ initialQuery = '', onAddToPlaylist }: SearchScree
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity
-          style={[
-            styles.circleBtn,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-          onPress={handleToggleView}
-          accessibilityLabel="Toggle grid or list view"
-        >
-          {viewMode === 'grid' ? (
-            <List size={18} color={colors.text} />
-          ) : (
-            <LayoutGrid size={18} color={colors.text} />
-          )}
-        </TouchableOpacity>
+        <View style={styles.circleBtnSpacer} />
       </View>
 
       {/* Centered Pill Search Input */}
       <View style={styles.searchRow}>
         <View style={[styles.searchBox, cardStyle, { backgroundColor: colors.surface }]}>
-          <SearchIcon size={17} color={colors.textMuted} />
+          <MagnifyingGlass size={17} color={colors.textMuted} weight="bold" />
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -327,12 +202,12 @@ export function SearchScreen({ initialQuery = '', onAddToPlaylist }: SearchScree
             <TouchableOpacity
               onPress={() => {
                 setQuery('');
-                setResults(recommended);
+                setResults([]);
                 setError(null);
               }}
               hitSlop={8}
             >
-              <X size={16} color={colors.textMuted} />
+              <X size={16} color={colors.textMuted} weight="bold" />
             </TouchableOpacity>
           )}
         </View>
@@ -362,8 +237,8 @@ export function SearchScreen({ initialQuery = '', onAddToPlaylist }: SearchScree
         ))}
       </ScrollView>
 
-      {!query.trim() && !loading && (
-        <Text style={[styles.eyebrow, { color: colors.eyebrow }]}>RECOMMENDED FOR YOU</Text>
+      {!isSearching && !loading && recentlyPlayed.length > 0 && (
+        <Text style={[styles.eyebrow, { color: colors.eyebrow }]}>RECENT HISTORY</Text>
       )}
 
       {loading && (
@@ -380,42 +255,30 @@ export function SearchScreen({ initialQuery = '', onAddToPlaylist }: SearchScree
 
       {!loading && (
         <FlatList
-          key={viewMode}
           data={displayedResults}
-          numColumns={viewMode === 'grid' ? 3 : 1}
           keyExtractor={(item, idx) => `${item.id}-${idx}`}
-          columnWrapperStyle={viewMode === 'grid' ? styles.gridRow : undefined}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             !error ? (
               <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                No tracks found.
+                {isSearching
+                  ? 'No tracks found.'
+                  : 'Your search & listening history will appear here.'}
               </Text>
             ) : undefined
           }
-          renderItem={({ item, index }) =>
-            viewMode === 'grid' ? (
-              <GridCoverTile
-                item={item}
-                index={index}
-                isActive={currentTrack?.id === item.id}
-                isPlaying={isPlaying}
-                onPress={() => playTrack(item, displayedResults)}
-                onLongPress={() => onAddToPlaylist(item)}
-              />
-            ) : (
-              <TrackRow
-                track={item}
-                isActive={currentTrack?.id === item.id}
-                isPlaying={isPlaying}
-                isLiked={likedIds.has(item.id)}
-                onPress={() => playTrack(item, displayedResults)}
-                onToggleLike={() => toggleLike(item)}
-                onAddToPlaylist={() => onAddToPlaylist(item)}
-              />
-            )
-          }
+          renderItem={({ item }) => (
+            <TrackRow
+              track={item}
+              isActive={currentTrack?.id === item.id}
+              isPlaying={isPlaying}
+              isLiked={likedIds.has(item.id)}
+              onPress={() => playTrack(item, displayedResults)}
+              onToggleLike={() => toggleLike(item)}
+              onAddToPlaylist={() => onAddToPlaylist(item)}
+            />
+          )}
         />
       )}
     </View>
@@ -441,6 +304,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  circleBtnSpacer: {
+    width: 40,
+    height: 40,
   },
   segmentedWrap: {
     flexDirection: 'row',

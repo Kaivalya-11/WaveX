@@ -11,16 +11,17 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Download,
+  DownloadSimple,
   Headphones,
-  LogIn,
-  LogOut,
   Moon,
   ShieldCheck,
-  Sliders,
+  SignIn,
+  SignOut,
+  SlidersHorizontal,
   Sun,
-  Trash2,
-} from 'lucide-react-native';
+  Trash,
+  X,
+} from 'phosphor-react-native';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { FONT_SANS, FONT_SERIF, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
@@ -38,7 +39,7 @@ const CELLULAR_OPTIONS = [
   { label: 'High', sub: '320k', value: 320 },
 ] as const;
 
-export function SettingsScreen() {
+export function SettingsScreen({ onClose }: { onClose?: () => void } = {}) {
   const {
     user,
     isAuthenticated,
@@ -70,8 +71,31 @@ export function SettingsScreen() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <Text style={[styles.eyebrow, { color: colors.eyebrow }]}>PREFERENCES</Text>
-      <Text style={[styles.heading, { color: colors.text }]}>Account & Settings</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View>
+          <Text style={[styles.eyebrow, { color: colors.eyebrow }]}>PREFERENCES</Text>
+          <Text style={[styles.heading, { color: colors.text }]}>Account & Settings</Text>
+        </View>
+        {onClose && (
+          <TouchableOpacity
+            onPress={onClose}
+            hitSlop={10}
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: RADIUS.full,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+            accessibilityLabel="Close settings"
+          >
+            <X size={18} color={colors.text} weight="bold" />
+          </TouchableOpacity>
+        )}
+      </View>
 
       {/* Profile / Google Auth Card (3D Box Avatar inspired by Dark mode DESIGN.md) */}
       <View style={[styles.card, cardStyle, { backgroundColor: colors.surface }]}>
@@ -99,14 +123,14 @@ export function SettingsScreen() {
               ]}
               onPress={signOut}
             >
-              <LogOut size={16} color={colors.danger} />
+              <SignOut size={16} color={colors.danger} weight="bold" />
               <Text style={[styles.actionBtnText, { color: colors.danger }]}>Sign Out</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <View>
             <View style={styles.cardHeader}>
-              <ShieldCheck size={18} color={colors.accent} />
+              <ShieldCheck size={18} color={colors.accent} weight="duotone" />
               <Text style={[styles.cardTitle, { color: colors.text }]}>Sign in with Google</Text>
             </View>
             <Text style={[styles.helper, { color: colors.textMuted }]}>
@@ -122,7 +146,7 @@ export function SettingsScreen() {
                 <ActivityIndicator size="small" color={colors.textOnAccent} />
               ) : (
                 <>
-                  <LogIn size={16} color={colors.textOnAccent} />
+                  <SignIn size={16} color={colors.textOnAccent} weight="bold" />
                   <Text style={[styles.actionBtnText, { color: colors.textOnAccent }]}>
                     Continue with Google
                   </Text>
@@ -147,7 +171,7 @@ export function SettingsScreen() {
       {/* Audio & Streaming Quality */}
       <View style={[styles.card, cardStyle, { backgroundColor: colors.surface }]}>
         <View style={styles.cardHeader}>
-          <Headphones size={17} color={colors.text} />
+          <Headphones size={17} color={colors.text} weight="duotone" />
           <Text style={[styles.cardTitle, { color: colors.text }]}>Audio & Streaming Quality</Text>
         </View>
 
@@ -231,7 +255,7 @@ export function SettingsScreen() {
       {/* Downloads */}
       <View style={[styles.card, cardStyle, { backgroundColor: colors.surface }]}>
         <View style={styles.cardHeader}>
-          <Download size={17} color={colors.text} />
+          <DownloadSimple size={17} color={colors.text} weight="bold" />
           <Text style={[styles.cardTitle, { color: colors.text }]}>Downloads</Text>
         </View>
 
@@ -283,7 +307,7 @@ export function SettingsScreen() {
       {/* Playback */}
       <View style={[styles.card, cardStyle, { backgroundColor: colors.surface }]}>
         <View style={styles.cardHeader}>
-          <Sliders size={17} color={colors.text} />
+          <SlidersHorizontal size={17} color={colors.text} weight="bold" />
           <Text style={[styles.cardTitle, { color: colors.text }]}>Playback</Text>
         </View>
 
@@ -322,7 +346,7 @@ export function SettingsScreen() {
       {/* Appearance & Storage */}
       <View style={[styles.card, cardStyle, { backgroundColor: colors.surface }]}>
         <View style={styles.cardHeader}>
-          {isDark ? <Moon size={17} color={colors.text} /> : <Sun size={17} color={colors.text} />}
+          {isDark ? <Moon size={17} color={colors.text} weight="duotone" /> : <Sun size={17} color={colors.text} weight="duotone" />}
           <Text style={[styles.cardTitle, { color: colors.text }]}>Appearance & Storage</Text>
         </View>
 
@@ -340,7 +364,7 @@ export function SettingsScreen() {
           ]}
           onPress={handleClearCache}
         >
-          <Trash2 size={15} color={colors.danger} />
+          <Trash size={15} color={colors.danger} weight="bold" />
           <Text style={[styles.clearBtnText, { color: colors.text }]}>Clear Cache</Text>
         </TouchableOpacity>
 

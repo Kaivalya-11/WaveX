@@ -1,8 +1,9 @@
-import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Heart, ListPlus, Play, Pause } from 'lucide-react-native';
+import React, { useRef, useState } from 'react';
+import { Animated, Image, PanResponder, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Heart, Pause, Play, Playlist, Queue } from 'phosphor-react-native';
 import { Track } from '../types/music';
 import { FONT_SANS, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
+import { usePlayer } from '../context/PlayerContext';
 import { useTheme } from '../context/ThemeContext';
 import { getHighResCoverUrl } from '../lib/mediaAssets';
 
@@ -35,20 +36,63 @@ export function TrackRow({
   onToggleLike,
   onAddToPlaylist,
 }: TrackRowProps) {
+  const { playNextInQueue } = usePlayer();
   const { colors } = useTheme();
   const cardStyle = getCardStyle(colors);
+  const swipeX = useRef(new Animated.Value(0)).current;
+  const [queuedNotice, setQueuedNotice] = useState(false);
+  const actionRef = useRef({ playNextInQueue, track });
+  actionRef.current = { playNextInQueue, track };
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) =>
+        g.dx > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.3,
+      onPanResponderMove: (_, g) => {
+        if (g.dx > 0) swipeX.setValue(Math.min(86, g.dx * 0.85));
+      },
+      onPanResponderRelease: (_, g) => {
+        if (g.dx > 52 || g.vx > 0.45) {
+          actionRef.current.playNextInQueue(actionRef.current.track);
+          setQueuedNotice(true);
+          setTimeout(() => setQueuedNotice(false), 1400);
+        }
+        Animated.spring(swipeX, {
+          toValue: 0,
+          tension: 120,
+          friction: 14,
+          useNativeDriver: true,
+        }).start();
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(swipeX, {
+          toValue: 0,
+          tension: 120,
+          friction: 14,
+          useNativeDriver: true,
+        }).start();
+      },
+    })
+  ).current;
 
   return (
-    <TouchableOpacity
-      style={[
-        styles.container,
-        cardStyle,
-        { backgroundColor: isActive ? colors.surfaceRaised : colors.surface },
-        isActive && { borderColor: colors.borderActive },
-      ]}
-      onPress={onPress}
-      activeOpacity={0.8}
-    >
+    <View style={styles.rowWrapper} collapsable={false} {...panResponder.panHandlers}>
+      <View style={[styles.swipeReveal, { backgroundColor: colors.accent }]}>
+        <Queue size={16} color={colors.textOnAccent} weight="fill" />
+        <Text style={[styles.swipeRevealText, { color: colors.textOnAccent }]}>Play Next</Text>
+      </View>
+
+      <Animated.View style={{ transform: [{ translateX: swipeX }] }}>
+        <TouchableOpacity
+          style={[
+            styles.container,
+            cardStyle,
+            { backgroundColor: isActive ? colors.surfaceRaised : colors.surface },
+            isActive && { borderColor: colors.borderActive },
+          ]}
+          onPress={onPress}
+          activeOpacity={0.8}
+        >
       {typeof rank === 'number' && (
         <Text style={[styles.rankText, { color: isActive ? colors.accent : colors.textMuted }]}>
           {rank}
@@ -68,9 +112,9 @@ export function TrackRow({
         {isActive && (
           <View style={[styles.activeOverlay, { backgroundColor: colors.accent }]}>
             {isPlaying ? (
-              <Pause size={16} color={colors.textOnAccent} fill={colors.textOnAccent} />
+              <Pause size={16} color={colors.textOnAccent} weight="fill" />
             ) : (
-              <Play size={16} color={colors.textOnAccent} fill={colors.textOnAccent} />
+              <Play size={16} color={colors.textOnAccent} weight="fill" />
             )}
           </View>
         )}
@@ -92,6 +136,11 @@ export function TrackRow({
       </View>
 
       <View style={styles.actions}>
+        {queuedNotice && (
+          <View style={[styles.queuedPill, { backgroundColor: colors.accent }]}>
+            <Text style={[styles.queuedPillText, { color: colors.textOnAccent }]}>Next</Text>
+          </View>
+        )}
         {onToggleLike && (
           <TouchableOpacity
             onPress={onToggleLike}
@@ -104,7 +153,7 @@ export function TrackRow({
             <Heart
               size={16}
               color={isLiked ? colors.danger : colors.textMuted}
-              fill={isLiked ? colors.danger : 'transparent'}
+              weight={isLiked ? 'fill' : 'regular'}
             />
           </TouchableOpacity>
         )}
@@ -117,22 +166,55 @@ export function TrackRow({
               { backgroundColor: colors.surfaceCard, borderColor: colors.border },
             ]}
           >
-            <ListPlus size={17} color={colors.textMuted} />
+            <Playlist size={17} color={colors.textMuted} weight="bold" />
           </TouchableOpacity>
         )}
       </View>
     </TouchableOpacity>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  rowWrapper: {
+    position: 'relative',
+    marginBottom: SPACING.sm + 2,
+    borderRadius: RADIUS.lg,
+    overflow: 'hidden',
+  },
+  swipeReveal: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    bottom: 0,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: RADIUS.lg,
+  },
+  swipeRevealText: {
+    fontFamily: FONT_SANS,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  queuedPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
+  },
+  queuedPillText: {
+    fontFamily: FONT_SANS,
+    fontSize: 10,
+    fontWeight: '800',
+  },
   container: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: SPACING.sm + 2,
     paddingHorizontal: SPACING.sm + 4,
     borderRadius: RADIUS.lg,
-    marginBottom: SPACING.sm + 2,
   },
   rankText: {
     fontFamily: FONT_SANS,

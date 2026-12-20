@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { ArrowLeft, FolderPlus, Music, Trash2 } from 'lucide-react-native';
+import { ArrowLeft, FolderPlus, MusicNotes, Trash } from 'phosphor-react-native';
 import { Playlist, Track } from '../types/music';
 import { usePlayer } from '../context/PlayerContext';
 import { usePlaylists } from '../context/PlaylistContext';
@@ -56,7 +56,7 @@ export function LibraryScreen({ onAddToPlaylist }: LibraryScreenProps) {
     return (
       <View style={[styles.container, { backgroundColor: colors.bg }]}>
         <TouchableOpacity style={styles.backRow} onPress={() => setSelectedPlaylist(null)}>
-          <ArrowLeft size={18} color={colors.text} />
+          <ArrowLeft size={18} color={colors.text} weight="bold" />
           <Text style={[styles.backText, { color: colors.text }]}>Back to Library</Text>
         </TouchableOpacity>
         <Text style={[styles.heading, { color: colors.text }]}>{livePlaylist.name}</Text>
@@ -92,7 +92,7 @@ export function LibraryScreen({ onAddToPlaylist }: LibraryScreenProps) {
                 }
                 hitSlop={8}
               >
-                <Trash2 size={16} color={colors.danger} />
+                <Trash size={16} color={colors.danger} weight="bold" />
               </TouchableOpacity>
             </View>
           )}
@@ -178,7 +178,7 @@ export function LibraryScreen({ onAddToPlaylist }: LibraryScreenProps) {
               style={[styles.createBtn, { backgroundColor: colors.accent }]}
               onPress={handleCreatePlaylist}
             >
-              <FolderPlus size={18} color={colors.textOnAccent} />
+              <FolderPlus size={18} color={colors.textOnAccent} weight="bold" />
             </TouchableOpacity>
           </View>
 
@@ -198,7 +198,7 @@ export function LibraryScreen({ onAddToPlaylist }: LibraryScreenProps) {
                 onPress={() => setSelectedPlaylist(item)}
               >
                 <View style={[styles.playlistIcon, { backgroundColor: colors.accent }]}>
-                  <Music size={18} color={colors.textOnAccent} />
+                  <MusicNotes size={18} color={colors.textOnAccent} weight="duotone" />
                 </View>
                 <View style={styles.playlistMeta}>
                   <Text style={[styles.playlistName, { color: colors.text }]}>{item.name}</Text>
@@ -210,7 +210,7 @@ export function LibraryScreen({ onAddToPlaylist }: LibraryScreenProps) {
                   onPress={() => deletePlaylist(item.id || item._id || '')}
                   hitSlop={10}
                 >
-                  <Trash2 size={18} color={colors.danger} />
+                  <Trash size={18} color={colors.danger} weight="bold" />
                 </TouchableOpacity>
               </TouchableOpacity>
             )}
@@ -247,7 +247,7 @@ export function LibraryScreen({ onAddToPlaylist }: LibraryScreenProps) {
                 onPress={() => removeDownload(item.id)}
                 hitSlop={8}
               >
-                <Trash2 size={16} color={colors.danger} />
+                <Trash size={16} color={colors.danger} weight="bold" />
               </TouchableOpacity>
             </View>
           )}

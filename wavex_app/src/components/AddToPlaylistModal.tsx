@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Plus, X } from 'lucide-react-native';
+import { Plus, X } from 'phosphor-react-native';
 import { Track } from '../types/music';
 import { usePlaylists } from '../context/PlaylistContext';
 import { useTheme } from '../context/ThemeContext';
@@ -46,7 +46,7 @@ export function AddToPlaylistModal({ track, visible, onClose }: AddToPlaylistMod
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.text }]}>Add to Playlist</Text>
             <TouchableOpacity onPress={onClose} hitSlop={8}>
-              <X size={20} color={colors.textMuted} />
+              <X size={20} color={colors.textMuted} weight="bold" />
             </TouchableOpacity>
           </View>
 
@@ -69,7 +69,7 @@ export function AddToPlaylistModal({ track, visible, onClose }: AddToPlaylistMod
               style={[styles.createBtn, { backgroundColor: colors.accent }]}
               onPress={handleCreateAndAdd}
             >
-              <Plus size={18} color={colors.textOnAccent} />
+              <Plus size={18} color={colors.textOnAccent} weight="bold" />
             </TouchableOpacity>
           </View>
 

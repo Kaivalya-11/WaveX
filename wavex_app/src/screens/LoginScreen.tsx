@@ -10,11 +10,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Headphones, LogIn, Mic2, Moon, Sparkles, Sun } from 'lucide-react-native';
+import { Headphones, MicrophoneStage, Moon, SignIn, Sparkle, Sun } from 'phosphor-react-native';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { COVERS } from '../lib/mediaAssets';
-import { FONT_SANS, FONT_SERIF, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
+import { FONT_SANS, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
+import { WaveXWordmark } from '../components/WaveXWordmark';
 
 interface LoginScreenProps {
   onSkip: () => void;
@@ -58,9 +59,9 @@ export function LoginScreen({ onSkip }: LoginScreenProps) {
           onPress={toggleTheme}
         >
           {isDark ? (
-            <Sun size={18} color={colors.accent} />
+            <Sun size={18} color={colors.accent} weight="duotone" />
           ) : (
-            <Moon size={18} color={colors.accent} />
+            <Moon size={18} color={colors.accent} weight="duotone" />
           )}
         </TouchableOpacity>
       </View>
@@ -71,8 +72,8 @@ export function LoginScreen({ onSkip }: LoginScreenProps) {
           { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
         ]}
       >
-        {/* Editorial Brand Wordmark */}
-        <Text style={[styles.wordmark, { color: colors.text }]}>WaveX</Text>
+        {/* Brand Wordmark */}
+        <WaveXWordmark size={36} />
 
         {/* Stacked 3D Coverflow Showcase */}
         <View style={styles.showcaseWrap}>
@@ -120,15 +121,15 @@ export function LoginScreen({ onSkip }: LoginScreenProps) {
 
           <View style={styles.pillsRow}>
             <View style={[styles.featurePill, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Headphones size={13} color={colors.accent} />
+              <Headphones size={13} color={colors.accent} weight="duotone" />
               <Text style={[styles.featureText, { color: colors.text }]}>Hi-Res</Text>
             </View>
             <View style={[styles.featurePill, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Mic2 size={13} color={colors.accent} />
+              <MicrophoneStage size={13} color={colors.accent} weight="duotone" />
               <Text style={[styles.featureText, { color: colors.text }]}>Live Lyrics</Text>
             </View>
             <View style={[styles.featurePill, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Sparkles size={13} color={colors.accent} />
+              <Sparkle size={13} color={colors.accent} weight="duotone" />
               <Text style={[styles.featureText, { color: colors.text }]}>Cloud Sync</Text>
             </View>
           </View>
@@ -146,7 +147,7 @@ export function LoginScreen({ onSkip }: LoginScreenProps) {
               <ActivityIndicator size="small" color={colors.textOnAccent} />
             ) : (
               <>
-                <LogIn size={18} color={colors.textOnAccent} />
+                <SignIn size={18} color={colors.textOnAccent} weight="bold" />
                 <Text style={[styles.googleBtnText, { color: colors.textOnAccent }]}>
                   Continue with Google
                 </Text>
@@ -201,13 +202,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
     paddingTop: SPACING.sm,
-  },
-  wordmark: {
-    fontFamily: FONT_SERIF,
-    fontSize: 36,
-    fontWeight: '700',
-    fontStyle: 'italic',
-    paddingHorizontal: 6,
   },
   showcaseWrap: {
     height: 205,

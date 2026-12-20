@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Heart, Moon, Play, Sun } from 'lucide-react-native';
+import { Heart, Moon, Pause, Play, Sun } from 'phosphor-react-native';
 import { Track } from '../types/music';
 import {
   CORE_TRACKS,
@@ -21,27 +21,26 @@ import { usePlayer } from '../context/PlayerContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   FONT_SANS,
-  FONT_SERIF,
   getCardStyle,
   RADIUS,
   SPACING,
 } from '../theme/tokens';
-import { TrackRow } from '../components/TrackRow';
 import { WaveLoader } from '../components/WaveLoader';
-
-const FILTER_PILLS = ['Browse', 'Top Charts', 'New Releases', 'Shuffle Play'] as const;
+import { WaveXWordmark } from '../components/WaveXWordmark';
 
 interface HomeScreenProps {
   onAddToPlaylist: (track: Track) => void;
   onSearchArtist: (artist: string) => void;
+  onOpenSettings: () => void;
 }
 
-export function HomeScreen({ onAddToPlaylist, onSearchArtist }: HomeScreenProps) {
+export function HomeScreen({ onAddToPlaylist, onSearchArtist, onOpenSettings }: HomeScreenProps) {
   const { user, backendOnline, pingBackend } = useAuth();
-  const { currentTrack, isPlaying, likedIds, recentlyPlayed, playTrack, toggleLike, setShuffle } = usePlayer();
+  const { currentTrack, isPlaying, likedIds, recentlyPlayed, playTrack, toggleLike } = usePlayer();
   const { colors, isDark, toggleTheme } = useTheme();
   const [featuredTracks, setFeaturedTracks] = useState<Track[]>(CORE_TRACKS);
-  const [activePill, setActivePill] = useState<string>('Browse');
+  const [topCharts, setTopCharts] = useState<Track[]>([]);
+  const [newReleases, setNewReleases] = useState<Track[]>([]);
   const [loading, setLoading] = useState(true);
 
   const cardStyle = getCardStyle(colors);
@@ -49,13 +48,25 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist }: HomeScreenProps)
   const loadHome = async () => {
     setLoading(true);
     await pingBackend();
-    const tracks = await fetchFeaturedTracks();
+    const [featRes, chartsRes, releasesRes] = await Promise.allSettled([
+      fetchFeaturedTracks(),
+      searchTracks('top 50 global hits'),
+      searchTracks('latest new release songs'),
+    ]);
+
+    const tracks = featRes.status === 'fulfilled' ? featRes.value : CORE_TRACKS;
     setFeaturedTracks(tracks);
+    if (chartsRes.status === 'fulfilled' && chartsRes.value.length > 0) {
+      setTopCharts(chartsRes.value.slice(0, 6));
+    }
+    if (releasesRes.status === 'fulfilled' && releasesRes.value.length > 0) {
+      setNewReleases(releasesRes.value.slice(0, 6));
+    }
     setLoading(false);
 
     const base = getApiBaseUrl();
     tracks.slice(0, 3).forEach((t) => {
-      fetch(`${base}/api/stream/prefetch?videoId=${encodeURIComponent(t.id)}`).catch(() => {});
+      fetch(`${base}/api/stream/prefetch?videoId=${encodeURIComponent(t.id)}`).catch(() => { });
     });
   };
 
@@ -63,37 +74,72 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist }: HomeScreenProps)
     loadHome();
   }, []);
 
-  const handlePillPress = async (pill: string) => {
-    setActivePill(pill);
-    if (pill === 'Shuffle Play') {
-      const pool = featuredTracks.length > 0 ? featuredTracks : CORE_TRACKS;
-      setShuffle(true);
-      const rand = pool[Math.floor(Math.random() * pool.length)];
-      await playTrack(rand, pool);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      if (pill === 'Browse') {
-        const tracks = await fetchFeaturedTracks();
-        setFeaturedTracks(tracks);
-      } else if (pill === 'Top Charts') {
-        const tracks = await searchTracks('top 50 global hits');
-        if (tracks.length > 0) setFeaturedTracks(tracks);
-      } else if (pill === 'New Releases') {
-        const tracks = await searchTracks('latest new release songs');
-        if (tracks.length > 0) setFeaturedTracks(tracks);
-      }
-    } catch {
-      // Keep current tracks on network error
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const featuredLiked = likedIds.has(FEATURED_TRACK.id);
   const blastPair = featuredTracks.slice(0, 2);
+  const topTrending = featuredTracks.slice(0, 10);
+
+  const renderGridCard = (track: Track, list: Track[], keyPrefix: string, rank?: number) => {
+    const isActive = currentTrack?.id === track.id;
+    const isLiked = likedIds.has(track.id);
+    return (
+      <TouchableOpacity
+        key={`${keyPrefix}-${track.id}`}
+        style={[
+          styles.gridCard,
+          cardStyle,
+          { backgroundColor: isActive ? colors.surfaceRaised : colors.surface },
+          isActive && { borderColor: colors.borderActive },
+        ]}
+        onPress={() => playTrack(track, list)}
+        onLongPress={() => onAddToPlaylist(track)}
+        activeOpacity={0.85}
+      >
+        <View style={styles.gridCoverWrap}>
+          <Image
+            source={{ uri: getHighResCoverUrl(track.cover, track.id) }}
+            style={styles.gridCover}
+          />
+          {typeof rank === 'number' && (
+            <View style={styles.rankBadge}>
+              <Text style={styles.rankBadgeText}>#{rank}</Text>
+            </View>
+          )}
+          <TouchableOpacity
+            style={styles.gridLikeBtn}
+            onPress={(e) => {
+              e.stopPropagation();
+              toggleLike(track);
+            }}
+            hitSlop={8}
+          >
+            <Heart
+              size={14}
+              color={isLiked ? '#EF4444' : '#FFFFFF'}
+              weight={isLiked ? 'fill' : 'regular'}
+            />
+          </TouchableOpacity>
+          {isActive && (
+            <View style={[styles.gridPlayBadge, { backgroundColor: colors.accent }]}>
+              {isPlaying ? (
+                <Pause size={12} color="#FFFFFF" weight="fill" />
+              ) : (
+                <Play size={12} color="#FFFFFF" weight="fill" />
+              )}
+            </View>
+          )}
+        </View>
+        <Text
+          style={[styles.gridTitle, { color: isActive ? colors.accent : colors.text }]}
+          numberOfLines={1}
+        >
+          {track.title}
+        </Text>
+        <Text style={[styles.gridArtist, { color: colors.textMuted }]} numberOfLines={1}>
+          {track.artist}
+        </Text>
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <ScrollView
@@ -103,7 +149,12 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist }: HomeScreenProps)
     >
       {/* Top Header: Avatar + WaveX Wordmark + Theme Toggle */}
       <View style={styles.topHeader}>
-        <View style={styles.avatarWrap}>
+        <TouchableOpacity
+          style={styles.avatarWrap}
+          onPress={onOpenSettings}
+          activeOpacity={0.8}
+          accessibilityLabel="Open profile and settings"
+        >
           <Image
             source={{ uri: user.avatar }}
             style={[styles.avatar, { borderColor: colors.border }]}
@@ -117,9 +168,9 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist }: HomeScreenProps)
               },
             ]}
           />
-        </View>
+        </TouchableOpacity>
 
-        <Text style={[styles.wordmark, { color: colors.text }]}>WaveX</Text>
+        <WaveXWordmark size={25} />
 
         <TouchableOpacity
           style={[
@@ -131,9 +182,9 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist }: HomeScreenProps)
           accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
         >
           {isDark ? (
-            <Sun size={18} color={colors.accent} />
+            <Sun size={18} color={colors.accent} weight="duotone" />
           ) : (
-            <Moon size={18} color={colors.accent} />
+            <Moon size={18} color={colors.accent} weight="duotone" />
           )}
         </TouchableOpacity>
       </View>
@@ -169,7 +220,7 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist }: HomeScreenProps)
               <Heart
                 size={16}
                 color={featuredLiked ? '#EF4444' : '#FFFFFF'}
-                fill={featuredLiked ? '#EF4444' : 'transparent'}
+                weight={featuredLiked ? 'fill' : 'regular'}
               />
             </TouchableOpacity>
           </View>
@@ -185,49 +236,25 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist }: HomeScreenProps)
             </View>
 
             <View style={styles.heroPlayCircle}>
-              <Play size={18} color="#FFFFFF" fill="#FFFFFF" />
+              <Play size={18} color="#FFFFFF" weight="fill" />
             </View>
           </View>
         </TouchableOpacity>
       </View>
 
-      {/* Filter Tabs */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.pillScroll}
-        contentContainerStyle={styles.pillRow}
-      >
-        {FILTER_PILLS.map((pill) => {
-          const active = activePill === pill;
-          return (
-            <TouchableOpacity
-              key={pill}
-              style={[
-                styles.filterPill,
-                {
-                  backgroundColor: active ? colors.accent : colors.surface,
-                  borderColor: active ? colors.accent : colors.border,
-                },
-              ]}
-              onPress={() => handlePillPress(pill)}
-            >
-              <Text
-                style={[
-                  styles.filterPillText,
-                  { color: active ? colors.textOnAccent : colors.textMuted },
-                ]}
-              >
-                {pill}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      {/* New Releases (Grid View) */}
+      {newReleases.length > 0 && (
+        <View style={styles.sectionBlock}>
+          <Text style={[styles.sectionHeading, { color: colors.text }]}>New Releases</Text>
+          <View style={styles.gridWrap}>
+            {newReleases.map((track) => renderGridCard(track, newReleases, 'release'))}
+          </View>
+        </View>
+      )}
 
       {/* Blast Today — 2-Column Tactile Vinyl-Ring Cards */}
       <View style={styles.sectionBlock}>
-        <Text style={[styles.eyebrow, { color: colors.eyebrow }]}>BLAST TODAY</Text>
+        <Text style={[styles.sectionHeading, { color: colors.text }]}>Blast Today</Text>
         <View style={styles.blastGrid}>
           {blastPair.map((track, idx) => (
             <TouchableOpacity
@@ -247,7 +274,7 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist }: HomeScreenProps)
                     { backgroundColor: idx === 0 ? colors.badgeGreen : colors.badgeIndigo },
                   ]}
                 >
-                  <Play size={10} color="#FFFFFF" fill="#FFFFFF" />
+                  <Play size={10} color="#FFFFFF" weight="fill" />
                 </View>
               </View>
 
@@ -267,7 +294,7 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist }: HomeScreenProps)
 
       {/* Popular Artists — 3D Extruded Colored "Box" Tiles (from Dark mode DESIGN.md) */}
       <View style={styles.sectionBlock}>
-        <Text style={[styles.eyebrow, { color: colors.eyebrow }]}>POPULAR ARTISTS</Text>
+        <Text style={[styles.sectionHeading, { color: colors.text }]}>Popular Artists</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.artistRow}>
           {POPULAR_ARTISTS_LIST.map((artist, idx) => {
             const rimColor = colors.boxColors[idx % colors.boxColors.length];
@@ -300,51 +327,36 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist }: HomeScreenProps)
         </ScrollView>
       </View>
 
-      {/* Jump Back In */}
+      {/* Jump Back In (Grid View) */}
       {recentlyPlayed.length > 0 && (
         <View style={styles.sectionBlock}>
-          <Text style={[styles.eyebrow, { color: colors.eyebrow }]}>JUMP BACK IN</Text>
-          {recentlyPlayed.slice(0, 3).map((track) => (
-            <TrackRow
-              key={`recent-${track.id}`}
-              track={track}
-              isActive={currentTrack?.id === track.id}
-              isPlaying={isPlaying}
-              isLiked={likedIds.has(track.id)}
-              onPress={() => playTrack(track, recentlyPlayed)}
-              onToggleLike={() => toggleLike(track)}
-              onAddToPlaylist={() => onAddToPlaylist(track)}
-            />
-          ))}
+          <Text style={[styles.sectionHeading, { color: colors.text }]}>Jump Back In</Text>
+          <View style={styles.gridWrap}>
+            {recentlyPlayed.slice(0, 4).map((track) => renderGridCard(track, recentlyPlayed, 'recent'))}
+          </View>
         </View>
       )}
 
-      {/* Ranked Category Feed */}
+      {/* Trending Now (Top 10 Grid View) */}
       <View style={styles.sectionBlock}>
         <View style={styles.sectionHeaderRow}>
-          <Text style={[styles.eyebrow, { color: colors.eyebrow }]}>
-            {activePill === 'Top Charts'
-              ? 'TOP CHARTS'
-              : activePill === 'New Releases'
-                ? 'NEW RELEASES'
-                : 'TRENDING NOW'}
-          </Text>
+          <Text style={[styles.sectionHeading, { color: colors.text }]}>Trending Now</Text>
           {loading && <WaveLoader size="sm" />}
         </View>
-        {featuredTracks.map((track, idx) => (
-          <TrackRow
-            key={track.id}
-            track={track}
-            rank={idx + 1}
-            isActive={currentTrack?.id === track.id}
-            isPlaying={isPlaying}
-            isLiked={likedIds.has(track.id)}
-            onPress={() => playTrack(track, featuredTracks)}
-            onToggleLike={() => toggleLike(track)}
-            onAddToPlaylist={() => onAddToPlaylist(track)}
-          />
-        ))}
+        <View style={styles.gridWrap}>
+          {topTrending.map((track, idx) => renderGridCard(track, topTrending, 'trend', idx + 1))}
+        </View>
       </View>
+
+      {/* Top Charts (Grid View) */}
+      {topCharts.length > 0 && (
+        <View style={styles.sectionBlock}>
+          <Text style={[styles.sectionHeading, { color: colors.text }]}>Top Charts</Text>
+          <View style={styles.gridWrap}>
+            {topCharts.map((track, idx) => renderGridCard(track, topCharts, 'chart', idx + 1))}
+          </View>
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -382,15 +394,6 @@ const styles = StyleSheet.create({
     height: 11,
     borderRadius: 6,
     borderWidth: 2,
-  },
-  wordmark: {
-    fontFamily: FONT_SERIF,
-    fontSize: 25,
-    fontWeight: '700',
-    fontStyle: 'italic',
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-    letterSpacing: 0.3,
   },
   themeBtn: {
     width: 38,
@@ -619,5 +622,82 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 4,
+  },
+  sectionHeading: {
+    fontFamily: FONT_SANS,
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    marginBottom: 6,
+  },
+  gridWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 12,
+    marginTop: 6,
+  },
+  gridCard: {
+    width: '48.2%',
+    borderRadius: RADIUS.lg,
+    padding: 8,
+  },
+  gridCoverWrap: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+    position: 'relative',
+    marginBottom: 8,
+  },
+  gridCover: {
+    width: '100%',
+    height: '100%',
+  },
+  rankBadge: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: RADIUS.full,
+  },
+  rankBadgeText: {
+    fontFamily: FONT_SANS,
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  gridLikeBtn: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gridPlayBadge: {
+    position: 'absolute',
+    bottom: 6,
+    right: 6,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gridTitle: {
+    fontFamily: FONT_SANS,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  gridArtist: {
+    fontFamily: FONT_SANS,
+    fontSize: 11,
+    marginTop: 2,
   },
 });

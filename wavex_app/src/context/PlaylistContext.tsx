@@ -9,6 +9,7 @@ import {
   createPlaylistApi,
   deletePlaylistApi,
   fetchDownloads,
+  fetchLyrics,
   fetchPlaylists,
   getDownloadUrl,
   removeDownloadApi,
@@ -196,11 +197,22 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
       if (Platform.OS !== 'web') {
         const dir = getDownloadsDir();
         const destFile = new File(dir, `${track.id}.m4a`);
-        const downloaded = await File.downloadFileAsync(
-          getDownloadUrl(track.id, track.title),
-          destFile,
-          { idempotent: true }
-        );
+        const [downloaded, lrcRaw] = await Promise.all([
+          File.downloadFileAsync(
+            getDownloadUrl(track.id, track.title),
+            destFile,
+            { idempotent: true }
+          ),
+          fetchLyrics(track.title, track.artist, track.duration).catch(() => ''),
+        ]);
+        if (lrcRaw && !lrcRaw.includes('No lyrics found')) {
+          try {
+            const lrcFile = new File(dir, `${track.id}.lrc`);
+            await lrcFile.write(lrcRaw);
+          } catch {
+            // Non-fatal: audio download still succeeded
+          }
+        }
         savedTrack = { ...track, src: downloaded.uri };
       }
 
@@ -228,6 +240,10 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
         const file = new File(getDownloadsDir(), `${trackId}.m4a`);
         if (file.exists) {
           file.delete();
+        }
+        const lrcFile = new File(getDownloadsDir(), `${trackId}.lrc`);
+        if (lrcFile.exists) {
+          lrcFile.delete();
         }
       } catch {
         // Ignore file delete errors

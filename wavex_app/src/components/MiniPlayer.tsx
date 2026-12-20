@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Pause, Play, SkipForward } from 'lucide-react-native';
+import { Pause, Play, SkipForward } from 'phosphor-react-native';
 import { usePlayer } from '../context/PlayerContext';
 import { useTheme } from '../context/ThemeContext';
 import { FONT_SANS, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
@@ -59,9 +59,9 @@ export function MiniPlayer({ onOpenFullPlayer }: MiniPlayerProps) {
             {isBuffering ? (
               <ActivityIndicator size="small" color={colors.textOnAccent} />
             ) : isPlaying ? (
-              <Pause size={16} color={colors.textOnAccent} fill={colors.textOnAccent} />
+              <Pause size={16} color={colors.textOnAccent} weight="fill" />
             ) : (
-              <Play size={16} color={colors.textOnAccent} fill={colors.textOnAccent} />
+              <Play size={16} color={colors.textOnAccent} weight="fill" />
             )}
           </TouchableOpacity>
 
@@ -76,7 +76,7 @@ export function MiniPlayer({ onOpenFullPlayer }: MiniPlayerProps) {
             ]}
             hitSlop={8}
           >
-            <SkipForward size={16} color={colors.text} />
+            <SkipForward size={16} color={colors.text} weight="fill" />
           </TouchableOpacity>
         </View>
       </View>

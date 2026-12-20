@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Image,
+  Modal,
   Platform,
   StyleSheet,
   TouchableOpacity,
@@ -10,24 +11,25 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Home, Library, Mic2, Search, Settings } from 'lucide-react-native';
+import { Books, House, MagnifyingGlass, Plus, UsersThree } from 'phosphor-react-native';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { PlayerProvider, usePlayer } from './src/context/PlayerContext';
 import { PlaylistProvider } from './src/context/PlaylistContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { Track } from './src/types/music';
-import { getCardStyle, RADIUS, SPACING } from './src/theme/tokens';
+import { getCardStyle, LIGHT_THEME, RADIUS, SPACING } from './src/theme/tokens';
+import { requestInitialPermissionsOnce } from './src/lib/permissions';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { SearchScreen } from './src/screens/SearchScreen';
 import { LibraryScreen } from './src/screens/LibraryScreen';
-import { LyricsScreen } from './src/screens/LyricsScreen';
+import { WaveRoomsScreen } from './src/screens/WaveRoomsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { MiniPlayer } from './src/components/MiniPlayer';
 import { NowPlayingModal } from './src/components/NowPlayingModal';
 import { AddToPlaylistModal } from './src/components/AddToPlaylistModal';
 
-type TabKey = 'home' | 'search' | 'library' | 'lyrics' | 'settings';
+type TabKey = 'home' | 'search' | 'library' | 'rooms';
 
 function getBlurViewComponent(): React.ComponentType<{
   intensity?: number;
@@ -53,6 +55,7 @@ function WaveXShell() {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [searchSeed, setSearchSeed] = useState<string>('');
   const [playerModalOpen, setPlayerModalOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [playlistTarget, setPlaylistTarget] = useState<Track | null>(null);
   const [skippedAuth, setSkippedAuth] = useState(false);
 
@@ -82,6 +85,7 @@ function WaveXShell() {
           <HomeScreen
             onAddToPlaylist={(t) => setPlaylistTarget(t)}
             onSearchArtist={handleSearchArtist}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         )}
         {activeTab === 'search' && (
@@ -93,8 +97,7 @@ function WaveXShell() {
         {activeTab === 'library' && (
           <LibraryScreen onAddToPlaylist={(t) => setPlaylistTarget(t)} />
         )}
-        {activeTab === 'lyrics' && <LyricsScreen />}
-        {activeTab === 'settings' && <SettingsScreen />}
+        {activeTab === 'rooms' && <WaveRoomsScreen />}
       </View>
 
       {/* Floating Liquid Glass MiniPlayer & Dock */}
@@ -117,48 +120,69 @@ function WaveXShell() {
             },
           ]}
         >
-          {NativeBlurView && (
-            <NativeBlurView
-              intensity={85}
-              tint={isDark ? 'dark' : 'light'}
-              experimentalBlurMethod="dimezisBlurView"
-              style={styles.dockBlur}
-            />
-          )}
-          {/* Specular liquid-glass inner sheen */}
           <View
             pointerEvents="none"
-            style={[
-              styles.dockSheen,
-              {
-                borderColor: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.08)',
-              },
-            ]}
-          />
+            style={[StyleSheet.absoluteFill, { borderRadius: RADIUS.full, overflow: 'hidden' }]}
+          >
+            {NativeBlurView && (
+              <NativeBlurView
+                intensity={85}
+                tint={isDark ? 'dark' : 'light'}
+                experimentalBlurMethod="dimezisBlurView"
+                style={styles.dockBlur}
+              />
+            )}
+            {/* Specular liquid-glass inner sheen */}
+            <View
+              pointerEvents="none"
+              style={[
+                styles.dockSheen,
+                {
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.08)',
+                },
+              ]}
+            />
+          </View>
           <TabButton
             active={activeTab === 'home'}
             onPress={() => setActiveTab('home')}
-            icon={(color) => <Home size={20} color={color} />}
+            icon={(color) => <House size={21} color={color} weight={activeTab === 'home' ? 'fill' : 'regular'} />}
           />
           <TabButton
             active={activeTab === 'search'}
             onPress={() => setActiveTab('search')}
-            icon={(color) => <Search size={20} color={color} />}
+            icon={(color) => <MagnifyingGlass size={21} color={color} weight={activeTab === 'search' ? 'bold' : 'regular'} />}
           />
+          <TouchableOpacity
+            onPress={() => {
+              if (currentTrack) {
+                setPlaylistTarget(currentTrack);
+              } else {
+                setActiveTab('library');
+              }
+            }}
+            activeOpacity={0.85}
+            accessibilityLabel="Add to playlist"
+            style={[
+              styles.dockPlusBtn,
+              {
+                backgroundColor: LIGHT_THEME.accent,
+                shadowColor: LIGHT_THEME.accent,
+                borderColor: colors.bg,
+              },
+            ]}
+          >
+            <Plus size={28} color={LIGHT_THEME.textOnAccent} weight="bold" />
+          </TouchableOpacity>
           <TabButton
             active={activeTab === 'library'}
             onPress={() => setActiveTab('library')}
-            icon={(color) => <Library size={20} color={color} />}
+            icon={(color) => <Books size={21} color={color} weight={activeTab === 'library' ? 'fill' : 'regular'} />}
           />
           <TabButton
-            active={activeTab === 'lyrics'}
-            onPress={() => setActiveTab('lyrics')}
-            icon={(color) => <Mic2 size={20} color={color} />}
-          />
-          <TabButton
-            active={activeTab === 'settings'}
-            onPress={() => setActiveTab('settings')}
-            icon={(color) => <Settings size={20} color={color} />}
+            active={activeTab === 'rooms'}
+            onPress={() => setActiveTab('rooms')}
+            icon={(color) => <UsersThree size={21} color={color} weight={activeTab === 'rooms' ? 'fill' : 'regular'} />}
           />
         </View>
       </SafeAreaView>
@@ -172,7 +196,7 @@ function WaveXShell() {
             setPlaylistTarget(currentTrack);
           }
         }}
-        onOpenLyrics={() => setActiveTab('lyrics')}
+        onOpenLyrics={() => setActiveTab('rooms')}
       />
 
       <AddToPlaylistModal
@@ -180,6 +204,17 @@ function WaveXShell() {
         visible={playlistTarget !== null}
         onClose={() => setPlaylistTarget(null)}
       />
+
+      <Modal
+        visible={settingsOpen}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setSettingsOpen(false)}
+      >
+        <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+          <SettingsScreen onClose={() => setSettingsOpen(false)} />
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -205,7 +240,7 @@ function TabButton({
     }).start();
   }, [active, scale]);
 
-  const color = active ? colors.textOnAccent : colors.text;
+  const color = active ? (isDark ? '#000000' : '#FFFFFF') : colors.text;
   return (
     <TouchableOpacity style={styles.tabItem} onPress={onPress} activeOpacity={0.8}>
       <Animated.View
@@ -214,12 +249,16 @@ function TabButton({
           {
             transform: [{ scale }],
             backgroundColor: active
-              ? colors.accent
+              ? isDark
+                ? '#FFFFFF'
+                : '#000000'
               : isDark
                 ? 'rgba(255, 255, 255, 0.12)'
                 : 'rgba(255, 255, 255, 0.72)',
             borderColor: active
-              ? colors.accent
+              ? isDark
+                ? '#FFFFFF'
+                : '#000000'
               : isDark
                 ? 'rgba(255, 255, 255, 0.18)'
                 : 'rgba(15, 23, 42, 0.08)',
@@ -283,7 +322,14 @@ export default function App() {
           <PlayerProvider>
             <PlaylistProvider>
               <WaveXShell />
-              {showSplash && <StartupSplash onDone={() => setShowSplash(false)} />}
+              {showSplash && (
+                <StartupSplash
+                  onDone={() => {
+                    setShowSplash(false);
+                    requestInitialPermissionsOnce();
+                  }}
+                />
+              )}
             </PlaylistProvider>
           </PlayerProvider>
         </AuthProvider>
@@ -315,8 +361,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 10,
-    overflow: 'hidden',
+    overflow: 'visible',
     borderWidth: 1.5,
+  },
+  dockPlusBtn: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    borderWidth: 3,
+    marginVertical: -6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.38,
+    shadowRadius: 10,
+    elevation: 10,
+    zIndex: 5,
   },
   dockBlur: {
     position: 'absolute',
