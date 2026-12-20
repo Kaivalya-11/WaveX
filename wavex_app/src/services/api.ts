@@ -9,7 +9,7 @@ const STORAGE_API_URL_KEY = 'wavex_api_base_url';
 export function getDefaultApiBaseUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL;
   if (envUrl && envUrl.trim().length > 0) {
-    return envUrl.replace(/\/+$/, '');
+    return envUrl.trim().replace(/\/+$/, '');
   }
   // In Expo Go on a physical device, hostUri contains "<LAN_IP>:8081"
   const hostUri = Constants.expoConfig?.hostUri;
