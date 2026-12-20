@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } fr
 import { Pause, Play, SkipForward } from 'lucide-react-native';
 import { usePlayer } from '../context/PlayerContext';
 import { useTheme } from '../context/ThemeContext';
-import { FONT_MONO, RADIUS, SPACING } from '../theme/tokens';
+import { FONT_SANS, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
 import { getHighResCoverUrl } from '../lib/mediaAssets';
 
 interface MiniPlayerProps {
@@ -12,36 +12,29 @@ interface MiniPlayerProps {
 
 export function MiniPlayer({ onOpenFullPlayer }: MiniPlayerProps) {
   const { currentTrack, isPlaying, isBuffering, progress, duration, togglePlay, playNext } = usePlayer();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
 
   if (!currentTrack) return null;
 
   const pct = duration > 0 ? Math.min(100, Math.max(0, (progress / duration) * 100)) : 0;
+  const cardStyle = getCardStyle(colors);
 
   return (
     <TouchableOpacity
       style={[
         styles.wrapper,
-        { backgroundColor: colors.surface, borderTopColor: colors.border },
+        cardStyle,
+        { backgroundColor: colors.dockBg, borderColor: colors.border },
       ]}
       onPress={onOpenFullPlayer}
-      activeOpacity={0.9}
+      activeOpacity={0.92}
     >
-      <View
-        style={[
-          styles.progressTrack,
-          { backgroundColor: colors.bg, borderBottomColor: colors.border },
-        ]}
-      >
-        <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: colors.accentDark }]} />
-      </View>
-
       <View style={styles.row}>
         <Image
           source={{ uri: getHighResCoverUrl(currentTrack.cover, currentTrack.id) }}
           style={[
             styles.cover,
-            { backgroundColor: colors.bg, borderColor: colors.border },
+            { backgroundColor: colors.surface, borderColor: colors.border },
           ]}
         />
 
@@ -60,26 +53,15 @@ export function MiniPlayer({ onOpenFullPlayer }: MiniPlayerProps) {
               e.stopPropagation();
               togglePlay();
             }}
-            style={[
-              styles.playBtn,
-              { backgroundColor: isDark ? colors.accent : colors.text },
-            ]}
+            style={[styles.playBtn, { backgroundColor: colors.accent }]}
             hitSlop={8}
           >
             {isBuffering ? (
-              <ActivityIndicator size="small" color={isDark ? colors.textOnAccent : colors.surface} />
+              <ActivityIndicator size="small" color={colors.textOnAccent} />
             ) : isPlaying ? (
-              <Pause
-                size={16}
-                color={isDark ? colors.textOnAccent : colors.surface}
-                fill={isDark ? colors.textOnAccent : colors.surface}
-              />
+              <Pause size={16} color={colors.textOnAccent} fill={colors.textOnAccent} />
             ) : (
-              <Play
-                size={16}
-                color={isDark ? colors.textOnAccent : colors.surface}
-                fill={isDark ? colors.textOnAccent : colors.surface}
-              />
+              <Play size={16} color={colors.textOnAccent} fill={colors.textOnAccent} />
             )}
           </TouchableOpacity>
 
@@ -90,13 +72,17 @@ export function MiniPlayer({ onOpenFullPlayer }: MiniPlayerProps) {
             }}
             style={[
               styles.nextBtn,
-              { backgroundColor: colors.bg, borderColor: colors.border },
+              { backgroundColor: colors.surfaceGlass, borderColor: colors.border },
             ]}
             hitSlop={8}
           >
-            <SkipForward size={18} color={colors.text} />
+            <SkipForward size={16} color={colors.text} />
           </TouchableOpacity>
         </View>
+      </View>
+
+      <View style={[styles.progressTrack, { backgroundColor: colors.border }]}>
+        <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: colors.accent }]} />
       </View>
     </TouchableOpacity>
   );
@@ -104,41 +90,34 @@ export function MiniPlayer({ onOpenFullPlayer }: MiniPlayerProps) {
 
 const styles = StyleSheet.create({
   wrapper: {
-    borderTopWidth: 2,
+    borderRadius: RADIUS.xl,
     overflow: 'hidden',
-  },
-  progressTrack: {
-    height: 4,
-    borderBottomWidth: 1,
-    width: '100%',
-  },
-  progressFill: {
-    height: '100%',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.sm + 4,
+    paddingVertical: SPACING.sm + 2,
   },
   cover: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: RADIUS.sm,
-    borderWidth: 2,
+    borderWidth: 1,
   },
   meta: {
     flex: 1,
     marginHorizontal: SPACING.sm + 4,
   },
   title: {
-    fontFamily: FONT_MONO,
-    fontSize: 12,
-    fontWeight: '800',
+    fontFamily: FONT_SANS,
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
   artist: {
-    fontFamily: FONT_MONO,
-    fontSize: 11,
+    fontFamily: FONT_SANS,
+    fontSize: 12,
     marginTop: 1,
   },
   controls: {
@@ -147,15 +126,25 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   playBtn: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: RADIUS.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   nextBtn: {
-    padding: 6,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1.5,
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressTrack: {
+    height: 2.5,
+    width: '100%',
+  },
+  progressFill: {
+    height: '100%',
   },
 });

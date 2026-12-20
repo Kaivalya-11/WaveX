@@ -60,7 +60,7 @@ export function WaveLoader({ size = 'md' }: WaveLoaderProps) {
             styles.bar,
             isSmall ? styles.barSm : styles.barMd,
             {
-              backgroundColor: i % 2 === 0 ? colors.accent : colors.text,
+              backgroundColor: i % 2 === 0 ? colors.accent : colors.badgeIndigo,
               transform: [{ scaleY: anim }],
             },
           ]}
@@ -75,29 +75,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.full,
   },
   boxMd: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingVertical: 14,
     gap: 6,
-    height: 54,
+    height: 52,
   },
   boxSm: {
     paddingHorizontal: 10,
     paddingVertical: 6,
     gap: 4,
-    height: 30,
+    height: 28,
   },
   bar: {
     borderRadius: 3,
   },
   barMd: {
-    width: 6,
-    height: 26,
+    width: 5,
+    height: 24,
   },
   barSm: {
-    width: 4,
-    height: 16,
+    width: 3.5,
+    height: 14,
   },
 });

@@ -2,7 +2,7 @@ import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Heart, ListPlus, Play, Pause } from 'lucide-react-native';
 import { Track } from '../types/music';
-import { FONT_MONO, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
+import { FONT_SANS, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
 import { useTheme } from '../context/ThemeContext';
 import { getHighResCoverUrl } from '../lib/mediaAssets';
 
@@ -11,6 +11,7 @@ interface TrackRowProps {
   isActive?: boolean;
   isPlaying?: boolean;
   isLiked?: boolean;
+  rank?: number;
   onPress: () => void;
   onToggleLike?: () => void;
   onAddToPlaylist?: () => void;
@@ -29,11 +30,12 @@ export function TrackRow({
   isActive = false,
   isPlaying = false,
   isLiked = false,
+  rank,
   onPress,
   onToggleLike,
   onAddToPlaylist,
 }: TrackRowProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const cardStyle = getCardStyle(colors);
 
   return (
@@ -42,11 +44,17 @@ export function TrackRow({
         styles.container,
         cardStyle,
         { backgroundColor: isActive ? colors.surfaceRaised : colors.surface },
-        isActive && isDark && { borderColor: colors.borderActive },
+        isActive && { borderColor: colors.borderActive },
       ]}
       onPress={onPress}
       activeOpacity={0.8}
     >
+      {typeof rank === 'number' && (
+        <Text style={[styles.rankText, { color: isActive ? colors.accent : colors.textMuted }]}>
+          {rank}
+        </Text>
+      )}
+
       <View
         style={[
           styles.coverWrap,
@@ -72,7 +80,7 @@ export function TrackRow({
         <Text
           style={[
             styles.title,
-            { color: isActive && isDark ? colors.accent : colors.text },
+            { color: isActive ? colors.accent : colors.text },
           ]}
           numberOfLines={1}
         >
@@ -90,12 +98,12 @@ export function TrackRow({
             hitSlop={10}
             style={[
               styles.iconBtn,
-              { backgroundColor: colors.bg, borderColor: colors.border },
+              { backgroundColor: colors.surfaceCard, borderColor: colors.border },
             ]}
           >
             <Heart
-              size={17}
-              color={isLiked ? colors.danger : colors.text}
+              size={16}
+              color={isLiked ? colors.danger : colors.textMuted}
               fill={isLiked ? colors.danger : 'transparent'}
             />
           </TouchableOpacity>
@@ -106,10 +114,10 @@ export function TrackRow({
             hitSlop={10}
             style={[
               styles.iconBtn,
-              { backgroundColor: colors.bg, borderColor: colors.border },
+              { backgroundColor: colors.surfaceCard, borderColor: colors.border },
             ]}
           >
-            <ListPlus size={18} color={colors.text} />
+            <ListPlus size={17} color={colors.textMuted} />
           </TouchableOpacity>
         )}
       </View>
@@ -123,15 +131,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: SPACING.sm + 2,
     paddingHorizontal: SPACING.sm + 4,
-    borderRadius: RADIUS.md,
-    marginBottom: SPACING.sm,
+    borderRadius: RADIUS.lg,
+    marginBottom: SPACING.sm + 2,
+  },
+  rankText: {
+    fontFamily: FONT_SANS,
+    fontSize: 14,
+    fontWeight: '700',
+    width: 22,
+    textAlign: 'center',
+    marginRight: 6,
   },
   coverWrap: {
-    width: 46,
-    height: 46,
+    width: 50,
+    height: 50,
     borderRadius: RADIUS.sm,
     overflow: 'hidden',
-    borderWidth: 2,
+    borderWidth: 1,
   },
   cover: {
     width: '100%',
@@ -143,7 +159,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    opacity: 0.88,
+    opacity: 0.85,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -153,13 +169,14 @@ const styles = StyleSheet.create({
     marginRight: SPACING.sm,
   },
   title: {
-    fontFamily: FONT_MONO,
-    fontSize: 13,
-    fontWeight: '800',
+    fontFamily: FONT_SANS,
+    fontSize: 15,
+    fontWeight: '600',
+    letterSpacing: -0.2,
   },
   subtitle: {
-    fontFamily: FONT_MONO,
-    fontSize: 11,
+    fontFamily: FONT_SANS,
+    fontSize: 12,
     marginTop: 2,
   },
   actions: {
@@ -168,8 +185,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   iconBtn: {
-    padding: 5,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1.5,
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

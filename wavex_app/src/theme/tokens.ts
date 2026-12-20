@@ -4,86 +4,99 @@ export type ThemeMode = 'light' | 'dark';
 
 export interface ThemePalette {
   mode: ThemeMode;
-  osBackdrop: string;
   bg: string;
   surface: string;
   surfaceCard: string;
   surfaceRaised: string;
-  navBg: string;
+  surfaceGlass: string;
+  dockBg: string;
   border: string;
   borderActive: string;
   accent: string;
-  accentDark: string;
-  badgeBg: string;
-  salmon: string;
-  blue: string;
+  accentSoft: string;
+  eyebrow: string;
+  badgeGreen: string;
+  badgeIndigo: string;
+  badgePink: string;
   text: string;
   textMuted: string;
   textOnAccent: string;
+  textOnMedia: string;
   navInactive: string;
   danger: string;
   success: string;
   shadowColor: string;
-  hasHardShadow: boolean;
+  boxColors: readonly string[];
 }
 
+// Velora-inspired Light Mode (from wavex_app/public/Light mode DESIGN.md)
 export const LIGHT_THEME: ThemePalette = {
   mode: 'light',
-  osBackdrop: '#80C2C3',
-  bg: '#F3EFE6',
-  surface: '#FAF7F0',
-  surfaceCard: '#F6F2E9',
-  surfaceRaised: '#9FD0CB',
-  navBg: '#18191E',
-  border: '#1A1A1A',
-  borderActive: '#1A1A1A',
-  accent: '#9FD0CB',
-  accentDark: '#76B8B2',
-  badgeBg: '#FDE68A',
-  salmon: '#F4A594',
-  blue: '#0F82B8',
-  text: '#1A1A1A',
-  textMuted: '#52525B',
-  textOnAccent: '#1A1A1A',
-  navInactive: '#A1A1AA',
-  danger: '#DC2626',
-  success: '#059669',
-  shadowColor: '#1A1A1A',
-  hasHardShadow: true,
+  bg: '#FFFFFF',
+  surface: '#F4F5F8',
+  surfaceCard: '#FFFFFF',
+  surfaceRaised: '#EEF0F8',
+  surfaceGlass: 'rgba(255, 255, 255, 0.78)',
+  dockBg: 'rgba(255, 255, 255, 0.90)',
+  border: 'rgba(15, 23, 42, 0.08)',
+  borderActive: 'rgba(59, 66, 159, 0.35)',
+  accent: '#3B429F',
+  accentSoft: '#C7C9F2',
+  eyebrow: '#3B4275',
+  badgeGreen: '#22C55E',
+  badgeIndigo: '#4A50B5',
+  badgePink: '#EC4899',
+  text: '#0F172A',
+  textMuted: '#64748B',
+  textOnAccent: '#FFFFFF',
+  textOnMedia: '#FFFFFF',
+  navInactive: '#64748B',
+  danger: '#EF4444',
+  success: '#22C55E',
+  shadowColor: '#0F172A',
+  boxColors: ['#3B429F', '#22C55E', '#8B5CF6', '#F59E0B', '#EC4899', '#0EA5E9'],
 };
 
+// Atmospheric Dark Mode (from wavex_app/public/Dark mode DESIGN.md)
 export const DARK_THEME: ThemePalette = {
   mode: 'dark',
-  osBackdrop: '#05080F',
-  bg: '#080C14',
-  surface: '#0F1626',
-  surfaceCard: '#131D31',
-  surfaceRaised: '#1A2744',
-  navBg: '#0A0F1D',
+  bg: '#000000',
+  surface: '#121212',
+  surfaceCard: '#18181B',
+  surfaceRaised: '#222228',
+  surfaceGlass: 'rgba(255, 255, 255, 0.14)',
+  dockBg: 'rgba(24, 24, 28, 0.90)',
   border: 'rgba(255, 255, 255, 0.12)',
-  borderActive: 'rgba(0, 229, 255, 0.45)',
-  accent: '#00E5FF',
-  accentDark: '#00B8CC',
-  badgeBg: '#1A2744',
-  salmon: '#F87171',
-  blue: '#00E5FF',
-  text: '#F8FAFC',
-  textMuted: '#94A3B8',
-  textOnAccent: '#080C14',
-  navInactive: '#64748B',
+  borderActive: 'rgba(255, 255, 255, 0.32)',
+  accent: '#FFFFFF',
+  accentSoft: 'rgba(255, 255, 255, 0.18)',
+  eyebrow: 'rgba(255, 255, 255, 0.65)',
+  badgeGreen: '#38B000',
+  badgeIndigo: '#5C73F2',
+  badgePink: '#FF1E6E',
+  text: '#FFFFFF',
+  textMuted: 'rgba(255, 255, 255, 0.65)',
+  textOnAccent: '#0A0A0A',
+  textOnMedia: '#FFFFFF',
+  navInactive: 'rgba(255, 255, 255, 0.58)',
   danger: '#F87171',
-  success: '#10B981',
+  success: '#38B000',
   shadowColor: '#000000',
-  hasHardShadow: false,
+  boxColors: ['#1A6BFF', '#7ED936', '#C81CE8', '#E8741C', '#FF1E6E', '#5C73F2'],
 };
 
-// Static fallback for non-themed references
 export const COLORS = LIGHT_THEME;
 
-export const FONT_MONO = Platform.select({
-  ios: 'Menlo',
-  android: 'monospace',
-  default: 'monospace',
+export const FONT_SANS = Platform.select({
+  ios: 'System',
+  android: 'sans-serif',
+  default: 'sans-serif',
+});
+
+export const FONT_SERIF = Platform.select({
+  ios: 'Georgia',
+  android: 'serif',
+  default: 'serif',
 });
 
 export const SPACING = {
@@ -95,25 +108,32 @@ export const SPACING = {
 } as const;
 
 export const RADIUS = {
-  sm: 6,
-  md: 10,
-  lg: 14,
-  xl: 18,
+  sm: 12,
+  md: 16,
+  lg: 20,
+  xl: 24,
+  xxl: 28,
   full: 9999,
 } as const;
 
 export function getCardStyle(c: ThemePalette) {
   return {
-    borderWidth: c.hasHardShadow ? 2 : 1,
+    borderWidth: 1,
     borderColor: c.border,
-    ...(c.hasHardShadow
+    ...(c.mode === 'light'
       ? {
-        shadowColor: c.shadowColor,
-        shadowOffset: { width: 3, height: 3 },
-        shadowOpacity: 1,
-        shadowRadius: 0,
-        elevation: 4,
-      }
-      : {}),
+          shadowColor: c.shadowColor,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.06,
+          shadowRadius: 14,
+          elevation: 3,
+        }
+      : {
+          shadowColor: '#000000',
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.35,
+          shadowRadius: 16,
+          elevation: 4,
+        }),
   };
 }

@@ -29,6 +29,12 @@ export function getDefaultApiBaseUrl(): string {
 let activeApiBaseUrl = getDefaultApiBaseUrl();
 
 export async function initApiBaseUrl(): Promise<string> {
+  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (envUrl) {
+    activeApiBaseUrl = envUrl.replace(/\/+$/, '');
+    return activeApiBaseUrl;
+  }
+
   const detectedDefault = getDefaultApiBaseUrl();
   try {
     const saved = await AsyncStorage.getItem(STORAGE_API_URL_KEY);

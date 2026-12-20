@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#80C2C3",
+    "backgroundColor": "#FFFFFF",
     "ios": {
       "supportsTablet": true,
       "buildNumber": "1",
@@ -17,7 +17,7 @@
       "package": "com.wavex.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#80C2C3",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
@@ -32,7 +32,7 @@
         {
           "image": "./assets/wavex-logo.png",
           "resizeMode": "contain",
-          "backgroundColor": "#80C2C3"
+          "backgroundColor": "#FFFFFF"
         }
       ],
       "expo-asset",

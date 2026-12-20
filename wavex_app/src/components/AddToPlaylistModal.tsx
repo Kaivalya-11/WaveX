@@ -12,7 +12,7 @@ import { Plus, X } from 'lucide-react-native';
 import { Track } from '../types/music';
 import { usePlaylists } from '../context/PlaylistContext';
 import { useTheme } from '../context/ThemeContext';
-import { FONT_MONO, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
+import { FONT_SANS, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
 
 interface AddToPlaylistModalProps {
   track: Track | null;
@@ -42,15 +42,15 @@ export function AddToPlaylistModal({ track, visible, onClose }: AddToPlaylistMod
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={[styles.sheet, cardStyle, { backgroundColor: colors.surface }]}>
+        <View style={[styles.sheet, cardStyle, { backgroundColor: colors.surfaceCard }]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.text }]}>Add to Playlist</Text>
             <TouchableOpacity onPress={onClose} hitSlop={8}>
-              <X size={20} color={colors.text} />
+              <X size={20} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
-          <Text style={[styles.trackLabel, { color: colors.blue }]} numberOfLines={1}>
+          <Text style={[styles.trackLabel, { color: colors.eyebrow }]} numberOfLines={1}>
             {track.title} — {track.artist}
           </Text>
 
@@ -62,14 +62,11 @@ export function AddToPlaylistModal({ track, visible, onClose }: AddToPlaylistMod
               placeholderTextColor={colors.textMuted}
               style={[
                 styles.input,
-                { backgroundColor: colors.bg, color: colors.text, borderColor: colors.border },
+                { backgroundColor: colors.surface, color: colors.text, borderColor: colors.border },
               ]}
             />
             <TouchableOpacity
-              style={[
-                styles.createBtn,
-                { backgroundColor: colors.accent, borderColor: colors.border },
-              ]}
+              style={[styles.createBtn, { backgroundColor: colors.accent }]}
               onPress={handleCreateAndAdd}
             >
               <Plus size={18} color={colors.textOnAccent} />
@@ -109,13 +106,13 @@ export function AddToPlaylistModal({ track, visible, onClose }: AddToPlaylistMod
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(10, 15, 29, 0.65)',
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
     justifyContent: 'center',
     padding: SPACING.lg,
   },
   sheet: {
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.md + 4,
     maxHeight: '70%',
   },
   header: {
@@ -124,14 +121,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: {
-    fontFamily: FONT_MONO,
-    fontSize: 17,
-    fontWeight: '900',
+    fontFamily: FONT_SANS,
+    fontSize: 18,
+    fontWeight: '700',
   },
   trackLabel: {
-    fontFamily: FONT_MONO,
+    fontFamily: FONT_SANS,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
     marginTop: 4,
     marginBottom: SPACING.md,
   },
@@ -142,25 +139,24 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    borderRadius: RADIUS.sm,
-    fontFamily: FONT_MONO,
-    paddingHorizontal: SPACING.sm + 4,
-    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.full,
+    fontFamily: FONT_SANS,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm + 2,
     fontSize: 13,
-    borderWidth: 2,
+    borderWidth: 1,
   },
   createBtn: {
     width: 42,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.full,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
   },
   list: {
     maxHeight: 240,
   },
   empty: {
-    fontFamily: FONT_MONO,
+    fontFamily: FONT_SANS,
     textAlign: 'center',
     paddingVertical: SPACING.md,
     fontSize: 12,
@@ -170,17 +166,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: SPACING.sm + 4,
-    paddingHorizontal: SPACING.sm,
-    borderBottomWidth: 1.5,
+    paddingHorizontal: SPACING.xs,
+    borderBottomWidth: 1,
   },
   playlistName: {
-    fontFamily: FONT_MONO,
+    fontFamily: FONT_SANS,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   playlistCount: {
-    fontFamily: FONT_MONO,
-    fontSize: 11,
+    fontFamily: FONT_SANS,
+    fontSize: 12,
   },
 });
-

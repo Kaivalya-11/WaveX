@@ -6,6 +6,7 @@ import { CORE_TRACKS } from '../lib/mediaAssets';
 import {
   fetchHistory,
   fetchLikedSongs,
+  getApiBaseUrl,
   getStreamUrl,
   likeSong,
   recordHistory,
@@ -165,13 +166,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
 
       try {
+        // Always build remote stream URL from current API base so cached tracks never use stale hosts
         const streamUri =
-          track.src && (track.src.startsWith('http') || track.src.startsWith('file://'))
+          track.src && track.src.startsWith('file://')
             ? track.src
             : getStreamUrl(track.id);
         console.log('[WaveX Player] Loading stream:', streamUri);
         player.replace({ uri: streamUri, name: track.title });
         player.play();
+
+        // Prefetch next track's stream URL in background for instant skip/auto-next
+        const activeList = trackList && trackList.length > 0 ? trackList : queue;
+        const idx = activeList.findIndex((t) => t.id === track.id);
+        const nextTrack = idx >= 0 && idx + 1 < activeList.length ? activeList[idx + 1] : null;
+        if (nextTrack && (!nextTrack.src || !nextTrack.src.startsWith('file://'))) {
+          fetch(`${getApiBaseUrl()}/api/stream/prefetch?videoId=${encodeURIComponent(nextTrack.id)}`).catch(() => {});
+        }
       } catch (err) {
         setHasError(true);
         setErrorMessage(err instanceof Error ? err.message : 'Failed to load audio stream');
@@ -226,6 +236,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       player.pause();
     }
   }, [currentTrack, playTrack, player, queue, repeat, shuffle]);
+
+  // Log playback state transitions for diagnostics
+  useEffect(() => {
+    if (!currentTrack) return;
+    console.log(
+      `[WaveX Player] ${currentTrack.id} | loaded=${status.isLoaded} playing=${status.playing} buf=${status.isBuffering} state=${status.playbackState} wait=${status.reasonForWaitingToPlay} dur=${status.duration}`
+    );
+  }, [
+    currentTrack,
+    status.isLoaded,
+    status.playing,
+    status.isBuffering,
+    status.playbackState,
+    status.reasonForWaitingToPlay,
+    status.duration,
+  ]);
 
   // Handle track completion
   useEffect(() => {

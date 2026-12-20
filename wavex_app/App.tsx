@@ -1,124 +1,164 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Animated,
+  Image,
+  Platform,
+  StyleSheet,
+  TouchableOpacity,
+  UIManager,
+  View,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Home, Library, Mic2, Search, Settings } from 'lucide-react-native';
-import { AuthProvider } from './src/context/AuthContext';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { PlayerProvider, usePlayer } from './src/context/PlayerContext';
 import { PlaylistProvider } from './src/context/PlaylistContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { Track } from './src/types/music';
-import { FONT_MONO, RADIUS } from './src/theme/tokens';
+import { getCardStyle, RADIUS, SPACING } from './src/theme/tokens';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { SearchScreen } from './src/screens/SearchScreen';
 import { LibraryScreen } from './src/screens/LibraryScreen';
 import { LyricsScreen } from './src/screens/LyricsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { LoginScreen } from './src/screens/LoginScreen';
 import { MiniPlayer } from './src/components/MiniPlayer';
 import { NowPlayingModal } from './src/components/NowPlayingModal';
 import { AddToPlaylistModal } from './src/components/AddToPlaylistModal';
 
 type TabKey = 'home' | 'search' | 'library' | 'lyrics' | 'settings';
 
+function getBlurViewComponent(): React.ComponentType<{
+  intensity?: number;
+  tint?: 'light' | 'dark' | 'default';
+  experimentalBlurMethod?: 'none' | 'dimezisBlurView';
+  style?: object;
+}> | null {
+  if (Platform.OS !== 'web' && !UIManager.getViewManagerConfig('ExpoBlurView')) {
+    return null;
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-blur').BlurView;
+  } catch {
+    return null;
+  }
+}
+
 function WaveXShell() {
+  const { isAuthenticated, authReady } = useAuth();
   const { currentTrack } = usePlayer();
   const { colors, isDark } = useTheme();
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [searchSeed, setSearchSeed] = useState<string>('');
   const [playerModalOpen, setPlayerModalOpen] = useState(false);
   const [playlistTarget, setPlaylistTarget] = useState<Track | null>(null);
+  const [skippedAuth, setSkippedAuth] = useState(false);
+
+  if (authReady && !isAuthenticated && !skippedAuth) {
+    return (
+      <>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <LoginScreen onSkip={() => setSkippedAuth(true)} />
+      </>
+    );
+  }
 
   const handleSearchArtist = (artist: string) => {
     setSearchSeed(artist);
     setActiveTab('search');
   };
 
+  const dockCardStyle = getCardStyle(colors);
+  const NativeBlurView = getBlurViewComponent();
+
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.osBackdrop }]} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top', 'left', 'right']}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {/* Main Window Frame */}
-      <View
-        style={[
-          styles.windowFrame,
-          { backgroundColor: colors.bg, borderColor: colors.border },
-        ]}
-      >
-        <View
-          style={[
-            styles.windowChrome,
-            { backgroundColor: colors.surface, borderBottomColor: colors.border },
-          ]}
-        >
-          <View style={styles.windowDots}>
-            <View style={[styles.macDot, { backgroundColor: colors.salmon, borderColor: colors.border }]} />
-            <View style={[styles.macDot, { backgroundColor: '#FDE68A', borderColor: colors.border }]} />
-            <View style={[styles.macDot, { backgroundColor: colors.accent, borderColor: colors.border }]} />
-          </View>
-          <Text style={[styles.windowTitle, { color: colors.text }]} numberOfLines={1}>
-            {currentTrack ? `${currentTrack.artist} - ${currentTrack.title}` : 'WaveX Audio OS'}
-          </Text>
-          <View style={styles.chromeSpacer} />
-        </View>
-
-        <View style={styles.body}>
-          {activeTab === 'home' && (
-            <HomeScreen
-              onAddToPlaylist={(t) => setPlaylistTarget(t)}
-              onSearchArtist={handleSearchArtist}
-            />
-          )}
-          {activeTab === 'search' && (
-            <SearchScreen
-              initialQuery={searchSeed}
-              onAddToPlaylist={(t) => setPlaylistTarget(t)}
-            />
-          )}
-          {activeTab === 'library' && (
-            <LibraryScreen onAddToPlaylist={(t) => setPlaylistTarget(t)} />
-          )}
-          {activeTab === 'lyrics' && <LyricsScreen />}
-          {activeTab === 'settings' && <SettingsScreen />}
-        </View>
-
-        <MiniPlayer onOpenFullPlayer={() => setPlayerModalOpen(true)} />
+      <View style={styles.body}>
+        {activeTab === 'home' && (
+          <HomeScreen
+            onAddToPlaylist={(t) => setPlaylistTarget(t)}
+            onSearchArtist={handleSearchArtist}
+          />
+        )}
+        {activeTab === 'search' && (
+          <SearchScreen
+            initialQuery={searchSeed}
+            onAddToPlaylist={(t) => setPlaylistTarget(t)}
+          />
+        )}
+        {activeTab === 'library' && (
+          <LibraryScreen onAddToPlaylist={(t) => setPlaylistTarget(t)} />
+        )}
+        {activeTab === 'lyrics' && <LyricsScreen />}
+        {activeTab === 'settings' && <SettingsScreen />}
       </View>
 
-      {/* Bottom Navigation */}
-      <SafeAreaView
-        edges={['bottom']}
-        style={[styles.tabBarSafe, { backgroundColor: colors.navBg, borderTopColor: colors.border }]}
-      >
-        <View style={styles.tabBar}>
+      {/* Floating Liquid Glass MiniPlayer & Dock */}
+      <SafeAreaView edges={['bottom']} style={styles.floatingFooter} pointerEvents="box-none">
+        <MiniPlayer onOpenFullPlayer={() => setPlayerModalOpen(true)} />
+
+        <View
+          style={[
+            styles.dock,
+            dockCardStyle,
+            {
+              backgroundColor: NativeBlurView
+                ? isDark
+                  ? 'rgba(20, 20, 24, 0.55)'
+                  : 'rgba(255, 255, 255, 0.55)'
+                : isDark
+                  ? 'rgba(20, 20, 24, 0.94)'
+                  : 'rgba(246, 247, 251, 0.94)',
+              borderColor: isDark ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.95)',
+            },
+          ]}
+        >
+          {NativeBlurView && (
+            <NativeBlurView
+              intensity={85}
+              tint={isDark ? 'dark' : 'light'}
+              experimentalBlurMethod="dimezisBlurView"
+              style={styles.dockBlur}
+            />
+          )}
+          {/* Specular liquid-glass inner sheen */}
+          <View
+            pointerEvents="none"
+            style={[
+              styles.dockSheen,
+              {
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.08)',
+              },
+            ]}
+          />
           <TabButton
-            label="Home"
             active={activeTab === 'home'}
             onPress={() => setActiveTab('home')}
-            icon={(color) => <Home size={19} color={color} />}
+            icon={(color) => <Home size={20} color={color} />}
           />
           <TabButton
-            label="Search"
             active={activeTab === 'search'}
             onPress={() => setActiveTab('search')}
-            icon={(color) => <Search size={19} color={color} />}
+            icon={(color) => <Search size={20} color={color} />}
           />
           <TabButton
-            label="Library"
             active={activeTab === 'library'}
             onPress={() => setActiveTab('library')}
-            icon={(color) => <Library size={19} color={color} />}
+            icon={(color) => <Library size={20} color={color} />}
           />
           <TabButton
-            label="Lyrics"
             active={activeTab === 'lyrics'}
             onPress={() => setActiveTab('lyrics')}
-            icon={(color) => <Mic2 size={19} color={color} />}
+            icon={(color) => <Mic2 size={20} color={color} />}
           />
           <TabButton
-            label="Settings"
             active={activeTab === 'settings'}
             onPress={() => setActiveTab('settings')}
-            icon={(color) => <Settings size={19} color={color} />}
+            icon={(color) => <Settings size={20} color={color} />}
           />
         </View>
       </SafeAreaView>
@@ -145,33 +185,49 @@ function WaveXShell() {
 }
 
 function TabButton({
-  label,
   active,
   onPress,
   icon,
 }: {
-  label: string;
   active: boolean;
   onPress: () => void;
   icon: (color: string) => React.ReactNode;
 }) {
-  const { colors } = useTheme();
-  const color = active ? colors.textOnAccent : colors.navInactive;
+  const { colors, isDark } = useTheme();
+  const scale = useRef(new Animated.Value(active ? 1.06 : 1)).current;
+
+  useEffect(() => {
+    Animated.spring(scale, {
+      toValue: active ? 1.06 : 1,
+      friction: 6,
+      tension: 110,
+      useNativeDriver: true,
+    }).start();
+  }, [active, scale]);
+
+  const color = active ? colors.textOnAccent : colors.text;
   return (
-    <TouchableOpacity
-      style={[
-        styles.tabItem,
-        active && {
-          backgroundColor: colors.accent,
-          borderWidth: 1.5,
-          borderColor: colors.border,
-        },
-      ]}
-      onPress={onPress}
-      activeOpacity={0.8}
-    >
-      {icon(color)}
-      <Text style={[styles.tabLabel, { color }, active && styles.tabLabelActive]}>{label}</Text>
+    <TouchableOpacity style={styles.tabItem} onPress={onPress} activeOpacity={0.8}>
+      <Animated.View
+        style={[
+          styles.tabIconCircle,
+          {
+            transform: [{ scale }],
+            backgroundColor: active
+              ? colors.accent
+              : isDark
+                ? 'rgba(255, 255, 255, 0.12)'
+                : 'rgba(255, 255, 255, 0.72)',
+            borderColor: active
+              ? colors.accent
+              : isDark
+                ? 'rgba(255, 255, 255, 0.18)'
+                : 'rgba(15, 23, 42, 0.08)',
+          },
+        ]}
+      >
+        {icon(color)}
+      </Animated.View>
     </TouchableOpacity>
   );
 }
@@ -194,7 +250,7 @@ function StartupSplash({ onDone }: { onDone: () => void }) {
         duration: 380,
         useNativeDriver: true,
       }).start(() => onDone());
-    }, 1300);
+    }, 1200);
 
     return () => clearTimeout(timer);
   }, [onDone, opacity, scale]);
@@ -203,7 +259,7 @@ function StartupSplash({ onDone }: { onDone: () => void }) {
     <Animated.View
       style={[
         styles.splashOverlay,
-        { backgroundColor: colors.osBackdrop, opacity },
+        { backgroundColor: colors.bg, opacity },
       ]}
     >
       <Animated.View style={{ transform: [{ scale }] }}>
@@ -240,72 +296,55 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
   },
-  windowFrame: {
-    flex: 1,
-    marginHorizontal: 8,
-    marginTop: 6,
-    marginBottom: 6,
-    borderRadius: RADIUS.md,
-    overflow: 'hidden',
-    borderWidth: 2,
-  },
-  windowChrome: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 2,
-  },
-  windowDots: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  macDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 1.5,
-  },
-  windowTitle: {
-    flex: 1,
-    textAlign: 'center',
-    marginHorizontal: 8,
-    fontFamily: FONT_MONO,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  chromeSpacer: {
-    width: 42,
-  },
   body: {
     flex: 1,
   },
-  tabBarSafe: {
-    borderTopWidth: 2,
+  floatingFooter: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: SPACING.md,
+    paddingBottom: SPACING.sm + 2,
+    gap: 8,
   },
-  tabBar: {
+  dock: {
     flexDirection: 'row',
-    height: 60,
+    height: 62,
+    borderRadius: RADIUS.full,
     alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingHorizontal: 6,
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+  },
+  dockBlur: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  dockSheen: {
+    position: 'absolute',
+    top: 1,
+    left: 1,
+    right: 1,
+    bottom: 1,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
   },
   tabItem: {
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
-    paddingVertical: 6,
-    borderRadius: RADIUS.sm,
-    gap: 2,
   },
-  tabLabel: {
-    fontFamily: FONT_MONO,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  tabLabelActive: {
-    fontWeight: '800',
+  tabIconCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   splashOverlay: {
     position: 'absolute',

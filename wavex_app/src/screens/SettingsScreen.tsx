@@ -23,7 +23,7 @@ import {
 } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { FONT_MONO, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
+import { FONT_SANS, FONT_SERIF, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
 
 const QUALITY_OPTIONS = [
   { label: 'Low', sub: '96k', value: 96 },
@@ -68,58 +68,53 @@ export function SettingsScreen() {
     <ScrollView
       style={[styles.container, { backgroundColor: colors.bg }]}
       contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
     >
+      <Text style={[styles.eyebrow, { color: colors.eyebrow }]}>PREFERENCES</Text>
       <Text style={[styles.heading, { color: colors.text }]}>Account & Settings</Text>
 
-      {/* Google Authentication Card */}
+      {/* Profile / Google Auth Card (3D Box Avatar inspired by Dark mode DESIGN.md) */}
       <View style={[styles.card, cardStyle, { backgroundColor: colors.surface }]}>
         {isAuthenticated ? (
-          <View>
-            <View style={styles.profileRow}>
-              <Image
-                source={{ uri: user.avatar }}
-                style={[styles.avatar, { borderColor: colors.border }]}
-              />
-              <View style={styles.profileInfo}>
-                <Text style={[styles.profileName, { color: colors.text }]} numberOfLines={1}>
-                  {user.name}
-                </Text>
-                <Text style={[styles.profileEmail, { color: colors.textMuted }]} numberOfLines={1}>
-                  {user.email}
-                </Text>
+          <View style={styles.profileCenter}>
+            <View style={styles.boxAvatarWrap}>
+              <View style={[styles.boxAvatarDepth, { backgroundColor: colors.badgeIndigo }]} />
+              <View
+                style={[
+                  styles.boxAvatarFace,
+                  { borderColor: colors.badgeIndigo, backgroundColor: colors.surfaceCard },
+                ]}
+              >
+                <Image source={{ uri: user.avatar }} style={styles.boxAvatarImg} />
               </View>
             </View>
+
+            <Text style={[styles.profileHandle, { color: colors.text }]}>{user.name}</Text>
+            <Text style={[styles.profileEmail, { color: colors.textMuted }]}>{user.email}</Text>
 
             <TouchableOpacity
               style={[
                 styles.actionBtn,
-                { backgroundColor: colors.salmon, borderColor: colors.border },
+                { backgroundColor: colors.surfaceCard, borderColor: colors.border },
               ]}
               onPress={signOut}
             >
-              <LogOut size={16} color={colors.textOnAccent} />
-              <Text style={[styles.actionBtnText, { color: colors.textOnAccent }]}>
-                Sign Out
-              </Text>
+              <LogOut size={16} color={colors.danger} />
+              <Text style={[styles.actionBtnText, { color: colors.danger }]}>Sign Out</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <View>
             <View style={styles.cardHeader}>
-              <ShieldCheck size={18} color={colors.text} />
-              <Text style={[styles.cardTitle, { color: colors.text }]}>
-                Sign in with Google
-              </Text>
+              <ShieldCheck size={18} color={colors.accent} />
+              <Text style={[styles.cardTitle, { color: colors.text }]}>Sign in with Google</Text>
             </View>
             <Text style={[styles.helper, { color: colors.textMuted }]}>
               Sync your liked songs, playlists, and listening history across Web and WaveX Mobile.
             </Text>
 
             <TouchableOpacity
-              style={[
-                styles.actionBtn,
-                { backgroundColor: colors.accent, borderColor: colors.border },
-              ]}
+              style={[styles.actionBtn, { backgroundColor: colors.accent, borderColor: colors.accent }]}
               onPress={signInWithGoogle}
               disabled={authLoading}
             >
@@ -141,11 +136,7 @@ export function SettingsScreen() {
           <Text
             style={[
               styles.errorText,
-              {
-                color: colors.textOnAccent,
-                backgroundColor: colors.salmon,
-                borderColor: colors.border,
-              },
+              { color: colors.danger, backgroundColor: colors.surfaceCard, borderColor: colors.danger },
             ]}
           >
             {authError}
@@ -160,7 +151,7 @@ export function SettingsScreen() {
           <Text style={[styles.cardTitle, { color: colors.text }]}>Audio & Streaming Quality</Text>
         </View>
 
-        <Text style={[styles.subLabel, { color: colors.text }]}>Wi-Fi Streaming</Text>
+        <Text style={[styles.subLabel, { color: colors.textMuted }]}>Wi-Fi Streaming</Text>
         <View style={styles.optionRow}>
           {QUALITY_OPTIONS.map((opt) => {
             const active = (preferences.audioQuality || 320) === opt.value;
@@ -170,8 +161,8 @@ export function SettingsScreen() {
                 style={[
                   styles.optionPill,
                   {
-                    backgroundColor: active ? colors.accent : colors.bg,
-                    borderColor: colors.border,
+                    backgroundColor: active ? colors.accent : colors.surfaceCard,
+                    borderColor: active ? colors.accent : colors.border,
                   },
                 ]}
                 onPress={() => updatePreferences({ audioQuality: opt.value })}
@@ -197,7 +188,7 @@ export function SettingsScreen() {
           })}
         </View>
 
-        <Text style={[styles.subLabel, { color: colors.text, marginTop: 12 }]}>
+        <Text style={[styles.subLabel, { color: colors.textMuted, marginTop: 14 }]}>
           Cellular Streaming
         </Text>
         <View style={styles.optionRow}>
@@ -209,8 +200,8 @@ export function SettingsScreen() {
                 style={[
                   styles.optionPill,
                   {
-                    backgroundColor: active ? colors.accent : colors.bg,
-                    borderColor: colors.border,
+                    backgroundColor: active ? colors.accent : colors.surfaceCard,
+                    borderColor: active ? colors.accent : colors.border,
                   },
                 ]}
                 onPress={() => updatePreferences({ cellularQuality: opt.value })}
@@ -237,14 +228,14 @@ export function SettingsScreen() {
         </View>
       </View>
 
-      {/* Offline & Downloads */}
+      {/* Downloads */}
       <View style={[styles.card, cardStyle, { backgroundColor: colors.surface }]}>
         <View style={styles.cardHeader}>
           <Download size={17} color={colors.text} />
           <Text style={[styles.cardTitle, { color: colors.text }]}>Downloads</Text>
         </View>
 
-        <Text style={[styles.subLabel, { color: colors.text }]}>Download Quality</Text>
+        <Text style={[styles.subLabel, { color: colors.textMuted }]}>Download Quality</Text>
         <View style={styles.optionRow}>
           {QUALITY_OPTIONS.slice(1).map((opt) => {
             const active = (preferences.downloadQuality || 320) === opt.value;
@@ -254,8 +245,8 @@ export function SettingsScreen() {
                 style={[
                   styles.optionPill,
                   {
-                    backgroundColor: active ? colors.accent : colors.bg,
-                    borderColor: colors.border,
+                    backgroundColor: active ? colors.accent : colors.surfaceCard,
+                    borderColor: active ? colors.accent : colors.border,
                   },
                 ]}
                 onPress={() => updatePreferences({ downloadQuality: opt.value })}
@@ -289,7 +280,7 @@ export function SettingsScreen() {
         />
       </View>
 
-      {/* Playback Controls */}
+      {/* Playback */}
       <View style={[styles.card, cardStyle, { backgroundColor: colors.surface }]}>
         <View style={styles.cardHeader}>
           <Sliders size={17} color={colors.text} />
@@ -336,8 +327,8 @@ export function SettingsScreen() {
         </View>
 
         <SettingToggleRow
-          label="Dark Theme"
-          sub={isDark ? 'Stitch Dark UI active' : 'Retro OS Light UI active'}
+          label="Dark Mode"
+          sub={isDark ? 'Atmospheric Dark UI active' : 'Velora Light UI active'}
           value={isDark}
           onValueChange={toggleTheme}
         />
@@ -345,14 +336,12 @@ export function SettingsScreen() {
         <TouchableOpacity
           style={[
             styles.clearBtn,
-            { backgroundColor: colors.bg, borderColor: colors.border },
+            { backgroundColor: colors.surfaceCard, borderColor: colors.border },
           ]}
           onPress={handleClearCache}
         >
           <Trash2 size={15} color={colors.danger} />
-          <Text style={[styles.clearBtnText, { color: colors.text }]}>
-            Clear Cache
-          </Text>
+          <Text style={[styles.clearBtnText, { color: colors.text }]}>Clear Cache</Text>
         </TouchableOpacity>
 
         {cacheNotice && (
@@ -388,8 +377,8 @@ function SettingToggleRow({
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: colors.bg, true: colors.accent }}
-        thumbColor={colors.text}
+        trackColor={{ false: colors.surfaceCard, true: colors.accent }}
+        thumbColor={colors.textOnAccent}
       />
     </View>
   );
@@ -401,21 +390,28 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: SPACING.md,
-    paddingBottom: SPACING.xl,
+    paddingBottom: 165,
   },
   flex1: {
     flex: 1,
     paddingRight: 10,
   },
+  eyebrow: {
+    fontFamily: FONT_SANS,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.9,
+  },
   heading: {
-    fontFamily: FONT_MONO,
-    fontSize: 20,
-    fontWeight: '900',
+    fontFamily: FONT_SANS,
+    fontSize: 26,
+    fontWeight: '700',
+    letterSpacing: -0.5,
     marginBottom: SPACING.md,
   },
   card: {
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.md + 2,
     marginBottom: SPACING.md,
   },
   cardHeader: {
@@ -425,108 +421,123 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   cardTitle: {
-    fontFamily: FONT_MONO,
-    fontSize: 15,
-    fontWeight: '800',
+    fontFamily: FONT_SANS,
+    fontSize: 16,
+    fontWeight: '700',
   },
   helper: {
-    fontFamily: FONT_MONO,
-    fontSize: 11,
-    marginBottom: 12,
-    lineHeight: 16,
+    fontFamily: FONT_SANS,
+    fontSize: 12,
+    marginBottom: 14,
+    lineHeight: 18,
   },
   subLabel: {
-    fontFamily: FONT_MONO,
+    fontFamily: FONT_SANS,
     fontSize: 12,
-    fontWeight: '800',
-    marginBottom: 6,
+    fontWeight: '600',
+    marginBottom: 8,
   },
   optionRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
   },
   optionPill: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: 9,
     paddingHorizontal: 4,
-    borderRadius: RADIUS.sm,
-    borderWidth: 2,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
   },
   optionLabel: {
-    fontFamily: FONT_MONO,
-    fontSize: 11,
-    fontWeight: '800',
+    fontFamily: FONT_SANS,
+    fontSize: 12,
+    fontWeight: '700',
   },
   optionSub: {
-    fontFamily: FONT_MONO,
-    fontSize: 9,
+    fontFamily: FONT_SANS,
+    fontSize: 10,
     marginTop: 1,
   },
-  profileRow: {
-    flexDirection: 'row',
+  profileCenter: {
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 14,
   },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: RADIUS.full,
-    borderWidth: 2,
+  boxAvatarWrap: {
+    position: 'relative',
+    marginBottom: 12,
   },
-  profileInfo: {
-    flex: 1,
+  boxAvatarDepth: {
+    position: 'absolute',
+    top: 7,
+    left: 0,
+    width: 82,
+    height: 82,
+    borderRadius: RADIUS.lg,
+    opacity: 0.75,
   },
-  profileName: {
-    fontFamily: FONT_MONO,
-    fontSize: 15,
-    fontWeight: '900',
+  boxAvatarFace: {
+    width: 82,
+    height: 82,
+    borderRadius: RADIUS.lg,
+    borderWidth: 4,
+    overflow: 'hidden',
+  },
+  boxAvatarImg: {
+    width: '100%',
+    height: '100%',
+  },
+  profileHandle: {
+    fontFamily: FONT_SERIF,
+    fontSize: 22,
+    fontWeight: '600',
   },
   profileEmail: {
-    fontFamily: FONT_MONO,
-    fontSize: 11,
+    fontFamily: FONT_SANS,
+    fontSize: 12,
     marginTop: 2,
+    marginBottom: 14,
   },
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: RADIUS.sm,
-    paddingVertical: 11,
-    borderWidth: 2,
+    borderRadius: RADIUS.full,
+    paddingVertical: 12,
+    paddingHorizontal: 22,
+    borderWidth: 1,
+    alignSelf: 'stretch',
   },
   actionBtnText: {
-    fontFamily: FONT_MONO,
-    fontWeight: '900',
-    fontSize: 13,
+    fontFamily: FONT_SANS,
+    fontWeight: '700',
+    fontSize: 14,
   },
   errorText: {
-    fontFamily: FONT_MONO,
-    fontSize: 11,
-    fontWeight: '700',
+    fontFamily: FONT_SANS,
+    fontSize: 12,
+    fontWeight: '600',
     padding: 10,
     borderRadius: RADIUS.sm,
-    borderWidth: 2,
+    borderWidth: 1,
     marginTop: 12,
   },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 10,
-    marginTop: 10,
+    paddingTop: 12,
+    marginTop: 12,
     borderTopWidth: 1,
   },
   switchLabel: {
-    fontFamily: FONT_MONO,
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONT_SANS,
+    fontSize: 14,
+    fontWeight: '600',
   },
   switchSub: {
-    fontFamily: FONT_MONO,
-    fontSize: 10,
+    fontFamily: FONT_SANS,
+    fontSize: 11,
     marginTop: 2,
   },
   clearBtn: {
@@ -534,26 +545,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginTop: 14,
-    paddingVertical: 10,
-    borderRadius: RADIUS.sm,
-    borderWidth: 2,
+    marginTop: 16,
+    paddingVertical: 11,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
   },
   clearBtnText: {
-    fontFamily: FONT_MONO,
-    fontSize: 12,
-    fontWeight: '800',
+    fontFamily: FONT_SANS,
+    fontSize: 13,
+    fontWeight: '600',
   },
   noticeText: {
-    fontFamily: FONT_MONO,
-    fontSize: 11,
-    fontWeight: '700',
+    fontFamily: FONT_SANS,
+    fontSize: 12,
+    fontWeight: '600',
     textAlign: 'center',
     marginTop: 8,
   },
   versionText: {
-    fontFamily: FONT_MONO,
-    fontSize: 10,
+    fontFamily: FONT_SANS,
+    fontSize: 11,
     textAlign: 'center',
     marginTop: 12,
   },

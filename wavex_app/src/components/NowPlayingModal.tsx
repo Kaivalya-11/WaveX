@@ -22,11 +22,12 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  Sparkles,
 } from 'lucide-react-native';
 import { usePlayer } from '../context/PlayerContext';
 import { usePlaylists } from '../context/PlaylistContext';
 import { useTheme } from '../context/ThemeContext';
-import { FONT_MONO, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
+import { FONT_SANS, FONT_SERIF, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
 import { getHighResCoverUrl } from '../lib/mediaAssets';
 import { formatDuration } from './TrackRow';
 
@@ -45,6 +46,7 @@ export function NowPlayingModal({
 }: NowPlayingModalProps) {
   const {
     currentTrack,
+    queue,
     isPlaying,
     isBuffering,
     hasError,
@@ -63,7 +65,7 @@ export function NowPlayingModal({
     toggleLike,
   } = usePlayer();
   const { downloads, downloadingIds, addDownload, removeDownload } = usePlaylists();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [barWidth, setBarWidth] = useState(0);
 
   if (!currentTrack) return null;
@@ -74,44 +76,71 @@ export function NowPlayingModal({
   const pct = duration > 0 ? Math.min(100, Math.max(0, (progress / duration) * 100)) : 0;
   const cardStyle = getCardStyle(colors);
 
+  const currentIdx = queue.findIndex((t) => t.id === currentTrack.id);
+  const prevTrack = queue.length > 1 ? queue[(currentIdx - 1 + queue.length) % queue.length] : null;
+  const nextTrack = queue.length > 1 ? queue[(currentIdx + 1) % queue.length] : null;
+
   const handleSeekPress = (locationX: number) => {
     if (barWidth <= 0 || duration <= 0) return;
     const ratio = Math.min(1, Math.max(0, locationX / barWidth));
     seek(ratio * duration);
   };
 
-  const mainBtnIconColor = isDark ? colors.textOnAccent : colors.surface;
-
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+        {/* Top Bar */}
         <View style={styles.header}>
           <TouchableOpacity
             onPress={onClose}
             hitSlop={10}
-            style={[styles.headerBtn, cardStyle, { backgroundColor: colors.surface }]}
+            style={[styles.headerBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
           >
             <ChevronDown size={22} color={colors.text} />
           </TouchableOpacity>
-          <View style={styles.headerCenter}>
-            <Text style={[styles.headerLabel, { color: isDark ? colors.accent : colors.text }]}>
-              NOW PLAYING
-            </Text>
-            <Text style={[styles.headerAlbum, { color: colors.textMuted }]} numberOfLines={1}>
-              {currentTrack.album || 'WaveX Audio Stream'}
-            </Text>
-          </View>
+
+          <Text style={[styles.wordmark, { color: colors.text }]}>WaveX</Text>
+
           <TouchableOpacity
-            onPress={onAddToPlaylist}
+            onPress={() => {
+              onClose();
+              onOpenLyrics();
+            }}
             hitSlop={10}
-            style={[styles.headerBtn, cardStyle, { backgroundColor: colors.surface }]}
+            style={[styles.headerBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
           >
-            <ListPlus size={20} color={colors.text} />
+            <Sparkles size={18} color={colors.accent} />
           </TouchableOpacity>
         </View>
 
-        <View style={styles.artworkWrap}>
-          <View style={[styles.artworkCard, cardStyle, { backgroundColor: colors.surface }]}>
+        {/* Album / Source Pill */}
+        <View style={styles.pillCenter}>
+          <View style={[styles.sourcePill, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.sourcePillText, { color: colors.textMuted }]} numberOfLines={1}>
+              {currentTrack.album || 'WaveX Audio'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Stacked Coverflow Carousel (Velora Light + Tactile Depth) */}
+        <View style={styles.coverflowWrap}>
+          {prevTrack && (
+            <View style={[styles.sideSleeve, styles.leftSleeve, cardStyle, { backgroundColor: colors.surface }]}>
+              <Image
+                source={{ uri: getHighResCoverUrl(prevTrack.cover, prevTrack.id) }}
+                style={styles.artwork}
+              />
+            </View>
+          )}
+          {nextTrack && (
+            <View style={[styles.sideSleeve, styles.rightSleeve, cardStyle, { backgroundColor: colors.surface }]}>
+              <Image
+                source={{ uri: getHighResCoverUrl(nextTrack.cover, nextTrack.id) }}
+                style={styles.artwork}
+              />
+            </View>
+          )}
+          <View style={[styles.artworkCard, cardStyle, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Image
               source={{ uri: getHighResCoverUrl(currentTrack.cover, currentTrack.id) }}
               style={styles.artwork}
@@ -119,94 +148,80 @@ export function NowPlayingModal({
           </View>
         </View>
 
-        <View style={styles.metaRow}>
-          <View style={styles.metaText}>
-            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-              {currentTrack.title}
-            </Text>
-            <Text style={[styles.artist, { color: colors.textMuted }]} numberOfLines={1}>
-              {currentTrack.artist}
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={() => toggleLike(currentTrack)}
-            hitSlop={10}
-            style={[styles.likeBtn, cardStyle, { backgroundColor: colors.surface }]}
-          >
-            <Heart
-              size={22}
-              color={isLiked ? colors.danger : colors.text}
-              fill={isLiked ? colors.danger : 'transparent'}
-            />
-          </TouchableOpacity>
+        {/* Metadata Block */}
+        <View style={styles.metaCenter}>
+          <Text style={[styles.artist, { color: colors.textMuted }]} numberOfLines={1}>
+            {currentTrack.artist}
+          </Text>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
+            {currentTrack.title}
+          </Text>
+          <Text style={[styles.inlineMeta, { color: colors.textMuted }]}>
+            {formatDuration(duration)} • Hi-Res Audio
+          </Text>
         </View>
 
         {hasError && (
-          <View style={[styles.errorBanner, { backgroundColor: colors.salmon, borderColor: colors.border }]}>
-            <Text style={[styles.errorText, { color: colors.textOnAccent }]} numberOfLines={2}>
-              Stream unavailable: {errorMessage || 'Check backend server connection in Settings'}
+          <View style={[styles.errorBanner, { backgroundColor: colors.surface, borderColor: colors.danger }]}>
+            <Text style={[styles.errorText, { color: colors.danger }]} numberOfLines={2}>
+              {errorMessage || 'Stream unavailable'}
             </Text>
           </View>
         )}
 
+        {/* Progress Scrubber */}
         <View style={styles.progressSection}>
           <Pressable
             style={styles.progressBarTouch}
             onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
             onPress={(e) => handleSeekPress(e.nativeEvent.locationX)}
           >
-            <View
-              style={[
-                styles.progressBg,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
+            <View style={[styles.progressBg, { backgroundColor: colors.surface }]}>
               <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: colors.accent }]} />
             </View>
           </Pressable>
           <View style={styles.timeRow}>
-            <Text style={[styles.timeText, { color: colors.text }]}>{formatDuration(progress)}</Text>
-            <Text style={[styles.timeText, { color: colors.text }]}>{formatDuration(duration)}</Text>
+            <Text style={[styles.timeText, { color: colors.textMuted }]}>{formatDuration(progress)}</Text>
+            <Text style={[styles.timeText, { color: colors.textMuted }]}>{formatDuration(duration)}</Text>
           </View>
         </View>
 
+        {/* Transport Controls */}
         <View style={styles.controlsRow}>
           <TouchableOpacity
             onPress={() => setShuffle(!shuffle)}
             hitSlop={10}
             style={[
               styles.ctrlPill,
-              cardStyle,
-              { backgroundColor: shuffle ? colors.accent : colors.surface },
+              {
+                backgroundColor: shuffle ? colors.accent : colors.surface,
+                borderColor: colors.border,
+              },
             ]}
           >
-            <Shuffle size={18} color={shuffle ? colors.textOnAccent : colors.text} />
+            <Shuffle size={17} color={shuffle ? colors.textOnAccent : colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={playPrev} hitSlop={10}>
-            <SkipBack size={28} color={colors.text} fill={colors.text} />
+          <TouchableOpacity onPress={playPrev} hitSlop={10} style={styles.skipBtn}>
+            <SkipBack size={26} color={colors.text} fill={colors.text} />
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={togglePlay}
-            style={[
-              styles.mainPlayBtn,
-              cardStyle,
-              { backgroundColor: isDark ? colors.accent : colors.text },
-            ]}
+            style={[styles.mainPlayBtn, cardStyle, { backgroundColor: colors.accent }]}
             activeOpacity={0.85}
           >
             {isBuffering ? (
-              <ActivityIndicator size="large" color={mainBtnIconColor} />
+              <ActivityIndicator size="large" color={colors.textOnAccent} />
             ) : isPlaying ? (
-              <Pause size={30} color={mainBtnIconColor} fill={mainBtnIconColor} />
+              <Pause size={28} color={colors.textOnAccent} fill={colors.textOnAccent} />
             ) : (
-              <Play size={30} color={mainBtnIconColor} fill={mainBtnIconColor} />
+              <Play size={28} color={colors.textOnAccent} fill={colors.textOnAccent} />
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={playNext} hitSlop={10}>
-            <SkipForward size={28} color={colors.text} fill={colors.text} />
+          <TouchableOpacity onPress={playNext} hitSlop={10} style={styles.skipBtn}>
+            <SkipForward size={26} color={colors.text} fill={colors.text} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -214,34 +229,51 @@ export function NowPlayingModal({
             hitSlop={10}
             style={[
               styles.ctrlPill,
-              cardStyle,
-              { backgroundColor: repeat !== 'off' ? colors.accent : colors.surface },
+              {
+                backgroundColor: repeat !== 'off' ? colors.accent : colors.surface,
+                borderColor: colors.border,
+              },
             ]}
           >
             {repeat === 'one' ? (
-              <Repeat1 size={18} color={colors.textOnAccent} />
+              <Repeat1 size={17} color={colors.textOnAccent} />
             ) : (
-              <Repeat size={18} color={repeat !== 'off' ? colors.textOnAccent : colors.text} />
+              <Repeat size={17} color={repeat !== 'off' ? colors.textOnAccent : colors.textMuted} />
             )}
           </TouchableOpacity>
         </View>
 
+        {/* Bottom Action Pills */}
         <View style={styles.footerActions}>
           <TouchableOpacity
-            style={[styles.pillBtn, cardStyle, { backgroundColor: colors.surface }]}
-            onPress={() => {
-              onClose();
-              onOpenLyrics();
-            }}
+            style={[styles.pillBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => toggleLike(currentTrack)}
           >
-            <Text style={[styles.pillText, { color: colors.text }]}>View Lyrics</Text>
+            <Heart
+              size={15}
+              color={isLiked ? colors.danger : colors.text}
+              fill={isLiked ? colors.danger : 'transparent'}
+            />
+            <Text style={[styles.pillText, { color: colors.text }]}>
+              {isLiked ? 'Liked' : 'Like'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.pillBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={onAddToPlaylist}
+          >
+            <ListPlus size={15} color={colors.text} />
+            <Text style={[styles.pillText, { color: colors.text }]}>Playlist</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[
               styles.pillBtn,
-              cardStyle,
-              { backgroundColor: isDownloaded ? colors.accent : colors.surface },
+              {
+                backgroundColor: isDownloaded ? colors.accent : colors.surface,
+                borderColor: colors.border,
+              },
             ]}
             disabled={isDownloading}
             onPress={() => (isDownloaded ? removeDownload(currentTrack.id) : addDownload(currentTrack))}
@@ -257,7 +289,7 @@ export function NowPlayingModal({
                 { color: isDownloaded ? colors.textOnAccent : colors.text },
               ]}
             >
-              {isDownloading ? 'Downloading...' : isDownloaded ? 'Downloaded' : 'Download'}
+              {isDownloading ? 'Saving...' : isDownloaded ? 'Saved' : 'Download'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -280,75 +312,98 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.sm,
   },
   headerBtn: {
-    padding: 8,
-    borderRadius: RADIUS.sm,
-  },
-  headerCenter: {
-    flex: 1,
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
     alignItems: 'center',
-    paddingHorizontal: SPACING.md,
+    justifyContent: 'center',
   },
-  headerLabel: {
-    fontFamily: FONT_MONO,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.5,
+  wordmark: {
+    fontFamily: FONT_SERIF,
+    fontSize: 22,
+    fontWeight: '700',
+    fontStyle: 'italic',
   },
-  headerAlbum: {
-    fontFamily: FONT_MONO,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  artworkWrap: {
+  pillCenter: {
     alignItems: 'center',
-    marginVertical: SPACING.sm,
+  },
+  sourcePill: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    maxWidth: '75%',
+  },
+  sourcePillText: {
+    fontFamily: FONT_SANS,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  coverflowWrap: {
+    height: 250,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  sideSleeve: {
+    position: 'absolute',
+    width: 175,
+    height: 175,
+    borderRadius: RADIUS.xl,
+    overflow: 'hidden',
+    opacity: 0.85,
+  },
+  leftSleeve: {
+    transform: [{ translateX: -68 }, { scale: 0.86 }, { rotate: '-7deg' }],
+    zIndex: 1,
+  },
+  rightSleeve: {
+    transform: [{ translateX: 68 }, { scale: 0.86 }, { rotate: '7deg' }],
+    zIndex: 1,
   },
   artworkCard: {
-    width: '100%',
-    maxWidth: 300,
-    aspectRatio: 1,
-    borderRadius: RADIUS.lg,
+    width: 228,
+    height: 228,
+    borderRadius: RADIUS.xxl,
     overflow: 'hidden',
+    zIndex: 10,
   },
   artwork: {
     width: '100%',
     height: '100%',
   },
-  metaRow: {
-    flexDirection: 'row',
+  metaCenter: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  metaText: {
-    flex: 1,
-    marginRight: SPACING.md,
-  },
-  title: {
-    fontFamily: FONT_MONO,
-    fontSize: 20,
-    fontWeight: '900',
+    paddingHorizontal: SPACING.sm,
   },
   artist: {
-    fontFamily: FONT_MONO,
+    fontFamily: FONT_SANS,
     fontSize: 13,
+    fontWeight: '500',
+  },
+  title: {
+    fontFamily: FONT_SANS,
+    fontSize: 20,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    textAlign: 'center',
     marginTop: 4,
   },
-  likeBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.full,
-    alignItems: 'center',
-    justifyContent: 'center',
+  inlineMeta: {
+    fontFamily: FONT_SANS,
+    fontSize: 12,
+    marginTop: 4,
   },
   errorBanner: {
     borderRadius: RADIUS.sm,
     padding: SPACING.sm,
-    borderWidth: 2,
+    borderWidth: 1,
   },
   errorText: {
-    fontFamily: FONT_MONO,
-    fontSize: 11,
-    fontWeight: '700',
+    fontFamily: FONT_SANS,
+    fontSize: 12,
+    fontWeight: '600',
     textAlign: 'center',
   },
   progressSection: {
@@ -358,22 +413,22 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   progressBg: {
-    height: 8,
-    borderRadius: 4,
+    height: 5,
+    borderRadius: RADIUS.full,
     overflow: 'hidden',
-    borderWidth: 2,
   },
   progressFill: {
     height: '100%',
+    borderRadius: RADIUS.full,
   },
   timeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   timeText: {
-    fontFamily: FONT_MONO,
+    fontFamily: FONT_SANS,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   controlsRow: {
     flexDirection: 'row',
@@ -382,12 +437,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.xs,
   },
   ctrlPill: {
-    padding: 8,
+    width: 40,
+    height: 40,
     borderRadius: RADIUS.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  skipBtn: {
+    padding: 8,
   },
   mainPlayBtn: {
-    width: 66,
-    height: 66,
+    width: 68,
+    height: 68,
     borderRadius: RADIUS.full,
     alignItems: 'center',
     justifyContent: 'center',
@@ -395,19 +457,20 @@ const styles = StyleSheet.create({
   footerActions: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 12,
+    gap: 10,
   },
   pillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm + 2,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: RADIUS.full,
+    borderWidth: 1,
   },
   pillText: {
-    fontFamily: FONT_MONO,
+    fontFamily: FONT_SANS,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
 });

@@ -14,7 +14,7 @@ import { LyricLine } from '../types/music';
 import { fetchLyrics } from '../services/api';
 import { usePlayer } from '../context/PlayerContext';
 import { useTheme } from '../context/ThemeContext';
-import { FONT_MONO, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
+import { FONT_SANS, getCardStyle, RADIUS, SPACING } from '../theme/tokens';
 import { WaveLoader } from '../components/WaveLoader';
 
 function parseLrc(lrc: string): LyricLine[] {
@@ -97,7 +97,7 @@ function AnimatedLyricRow({
     onMeasure(index, y, height);
   };
 
-  const activeTextColor = isDark ? colors.accent : colors.blue;
+  const activeTextColor = isDark ? '#5C73F2' : colors.accent;
 
   return (
     <TouchableOpacity activeOpacity={0.75} onPress={onPress} onLayout={handleLayout}>
@@ -169,7 +169,6 @@ export function LyricsScreen() {
     return idx;
   }, [lines, effectiveTime]);
 
-  // Smoothly auto-scroll active line into the vertical center
   useEffect(() => {
     if (activeIndex < 0) return;
     const layout = lineLayoutsRef.current[activeIndex];
@@ -187,7 +186,7 @@ export function LyricsScreen() {
     return (
       <View style={[styles.emptyWrap, { backgroundColor: colors.bg }]}>
         <View style={[styles.emptyIcon, cardStyle, { backgroundColor: colors.accent }]}>
-          <Mic2 size={34} color={colors.textOnAccent} />
+          <Mic2 size={32} color={colors.textOnAccent} />
         </View>
         <Text style={[styles.emptyTitle, { color: colors.text }]}>No Track Playing</Text>
         <Text style={[styles.emptySub, { color: colors.textMuted }]}>
@@ -278,6 +277,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: SPACING.md,
+    paddingBottom: 155,
   },
   headerBlock: {
     marginBottom: SPACING.md,
@@ -296,15 +296,15 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   syncBtn: {
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-    borderRadius: 4,
-    borderWidth: 1.5,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
   },
   syncBtnText: {
-    fontFamily: FONT_MONO,
-    fontSize: 10,
-    fontWeight: '800',
+    fontFamily: FONT_SANS,
+    fontSize: 11,
+    fontWeight: '600',
   },
   emptyWrap: {
     flex: 1,
@@ -321,23 +321,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptyTitle: {
-    fontFamily: FONT_MONO,
+    fontFamily: FONT_SANS,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   emptySub: {
-    fontFamily: FONT_MONO,
-    fontSize: 12,
+    fontFamily: FONT_SANS,
+    fontSize: 13,
     textAlign: 'center',
   },
   trackTitle: {
-    fontFamily: FONT_MONO,
-    fontSize: 18,
-    fontWeight: '900',
+    fontFamily: FONT_SANS,
+    fontSize: 20,
+    fontWeight: '700',
+    letterSpacing: -0.3,
   },
   trackArtist: {
-    fontFamily: FONT_MONO,
-    fontSize: 12,
+    fontFamily: FONT_SANS,
+    fontSize: 13,
     marginTop: 2,
   },
   loader: {
@@ -347,25 +348,24 @@ const styles = StyleSheet.create({
   },
   lyricsScroll: {
     flex: 1,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.xl,
   },
   lyricsContent: {
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: SPACING.md + 4,
     gap: 12,
   },
   lyricRow: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: RADIUS.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
   },
   lyricLine: {
-    fontFamily: FONT_MONO,
-    fontSize: 14,
-    lineHeight: 22,
-    fontWeight: '600',
+    fontFamily: FONT_SANS,
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: '500',
   },
   lyricLineActive: {
-    fontSize: 16,
-    fontWeight: '900',
+    fontSize: 19,
+    fontWeight: '700',
   },
 });

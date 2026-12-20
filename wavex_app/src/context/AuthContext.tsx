@@ -62,6 +62,7 @@ const GUEST_USER: UserProfile = {
 interface AuthContextType {
   user: UserProfile;
   isAuthenticated: boolean;
+  authReady: boolean;
   authLoading: boolean;
   authError: string | null;
   preferences: UserPreferences;
@@ -75,6 +76,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({
   user: GUEST_USER,
   isAuthenticated: false,
+  authReady: false,
   authLoading: false,
   authError: null,
   preferences: DEFAULT_PREFERENCES,
@@ -90,6 +92,7 @@ export const useAuth = () => useContext(AuthContext);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile>(GUEST_USER);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [backendOnline, setBackendOnline] = useState(false);
@@ -201,6 +204,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           preferences: prev.preferences || DEFAULT_PREFERENCES,
         }));
       }
+      setAuthReady(true);
     });
 
     return unsubscribe;
@@ -297,6 +301,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         isAuthenticated,
+        authReady,
         authLoading,
         authError,
         preferences: user.preferences || DEFAULT_PREFERENCES,

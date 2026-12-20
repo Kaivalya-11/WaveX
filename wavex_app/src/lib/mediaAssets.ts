@@ -3,13 +3,13 @@ import { Track } from '../types/music';
 export const COVERS = {
   illuminati: 'https://i.scdn.co/image/ab67616d0000b273b54cdfbfaa828674ffecd12c',
   aaveshamSoundtrack: 'https://c.saavncdn.com/202/Aavesham-Original-Motion-Picture-Soundtrack-Malayalam-2024-20250910150630-500x500.jpg',
-  blindingLights: 'https://upload.wikimedia.org/wikipedia/en/c/c1/The_Weeknd_-_After_Hours.png',
-  starboy: 'https://upload.wikimedia.org/wikipedia/en/3/39/The_Weeknd_-_Starboy.png',
-  shapeOfYou: 'https://upload.wikimedia.org/wikipedia/en/4/45/Divide_cover.png',
-  thinkingOutLoud: 'https://upload.wikimedia.org/wikipedia/en/a/ad/X_cover.png',
+  blindingLights: 'https://i.ytimg.com/vi/J7p4bzqLvCw/hqdefault.jpg',
+  starboy: 'https://i.ytimg.com/vi/3_g2un5M350/hqdefault.jpg',
+  shapeOfYou: 'https://i.ytimg.com/vi/xTvyyoF_LZY/hqdefault.jpg',
+  thinkingOutLoud: 'https://i.ytimg.com/vi/fdz_cabS9BU/hqdefault.jpg',
   forAReason: 'https://c.saavncdn.com/505/Street-Dreams-Hindi-2024-20240220085345-500x500.jpg',
   wavy: 'https://c.saavncdn.com/178/Wavy-Punjabi-2024-20250523044332-500x500.jpg',
-  snowfall: 'https://upload.wikimedia.org/wikipedia/en/e/e1/%C3%98neheart_-_Snowfall.jpg',
+  snowfall: 'https://i.ytimg.com/vi/OtLcqr3RQJY/hqdefault.jpg',
 };
 
 export const ARTIST_PHOTOS = {
@@ -114,7 +114,9 @@ export function getFallbackCover(videoId?: string): string {
 }
 
 export function getHighResCoverUrl(cover?: string, videoId?: string): string {
-  if (!cover) return getFallbackCover(videoId);
+  if (!cover || cover.includes('upload.wikimedia.org')) {
+    return getFallbackCover(videoId);
+  }
   if (cover.includes('googleusercontent.com') || cover.includes('ggpht.com')) {
     return cover
       .replace(/=w\d+-h\d+[^&?\s]*/i, '=w800-h800-l90-rj')
