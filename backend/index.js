@@ -882,6 +882,153 @@ app.get('/api/download', async (req, res) => {
   }
 });
 
+// ==========================================
+// LIVE WAVEROOMS (Synced Listening Parties)
+// ==========================================
+const waveRooms = new Map();
+const ROOM_TTL_MS = 4 * 60 * 60 * 1000;
+const LISTENER_STALE_MS = 18000;
+
+function generateRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return waveRooms.has(code) ? generateRoomCode() : code;
+}
+
+function serializeRoom(room) {
+  const now = Date.now();
+  for (const [id, l] of room.listeners.entries()) {
+    if (now - l.lastSeen > LISTENER_STALE_MS) room.listeners.delete(id);
+  }
+  const livePos = room.isPlaying
+    ? Math.max(0, room.position + (now - room.updatedAt) / 1000)
+    : Math.max(0, room.position);
+  return {
+    code: room.code,
+    hostId: room.hostId,
+    hostName: room.hostName,
+    track: room.track,
+    isPlaying: room.isPlaying,
+    position: livePos,
+    serverNow: now,
+    listeners: Array.from(room.listeners.values()),
+    reactions: room.reactions.filter((r) => now - r.ts < 8000),
+  };
+}
+
+app.post('/api/rooms/create', (req, res) => {
+  const { hostId, hostName, avatar, track, isPlaying, position } = req.body || {};
+  if (!hostId) return res.status(400).json({ error: 'hostId is required.' });
+
+  const now = Date.now();
+  for (const [c, r] of waveRooms.entries()) {
+    if (now - r.createdAt > ROOM_TTL_MS) waveRooms.delete(c);
+  }
+
+  const code = generateRoomCode();
+  const room = {
+    code,
+    hostId: String(hostId),
+    hostName: String(hostName || 'WaveX Host'),
+    track: track || null,
+    isPlaying: Boolean(isPlaying),
+    position: Number(position) || 0,
+    updatedAt: now,
+    createdAt: now,
+    listeners: new Map([
+      [String(hostId), { id: String(hostId), name: String(hostName || 'Host'), avatar: avatar || '', isHost: true, lastSeen: now }],
+    ]),
+    reactions: [],
+  };
+  waveRooms.set(code, room);
+  res.json(serializeRoom(room));
+});
+
+app.post('/api/rooms/join', (req, res) => {
+  const code = String((req.body && req.body.code) || '').trim().toUpperCase();
+  const { userId, userName, avatar } = req.body || {};
+  const room = waveRooms.get(code);
+  if (!room) return res.status(404).json({ error: 'WaveRoom not found. Check the 6-character code.' });
+
+  const now = Date.now();
+  const uid = String(userId || `guest-${Math.random().toString(36).slice(2, 7)}`);
+  room.listeners.set(uid, {
+    id: uid,
+    name: String(userName || 'Listener'),
+    avatar: avatar || '',
+    isHost: uid === room.hostId,
+    lastSeen: now,
+  });
+  res.json(serializeRoom(room));
+});
+
+app.get('/api/rooms/:code', (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  const room = waveRooms.get(code);
+  if (!room) return res.status(404).json({ error: 'WaveRoom ended or does not exist.' });
+
+  const uid = req.query.userId ? String(req.query.userId) : '';
+  if (uid) {
+    room.listeners.set(uid, {
+      id: uid,
+      name: String(req.query.userName || 'Listener'),
+      avatar: String(req.query.avatar || ''),
+      isHost: uid === room.hostId,
+      lastSeen: Date.now(),
+    });
+  }
+  res.json(serializeRoom(room));
+});
+
+app.post('/api/rooms/:code/sync', (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  const room = waveRooms.get(code);
+  if (!room) return res.status(404).json({ error: 'WaveRoom not found.' });
+
+  const { hostId, track, isPlaying, position } = req.body || {};
+  if (String(hostId) !== room.hostId) {
+    return res.status(403).json({ error: 'Only the host can control playback.' });
+  }
+  if (track !== undefined) room.track = track;
+  if (typeof isPlaying === 'boolean') room.isPlaying = isPlaying;
+  if (typeof position === 'number' && Number.isFinite(position)) room.position = Math.max(0, position);
+  room.updatedAt = Date.now();
+  res.json(serializeRoom(room));
+});
+
+app.post('/api/rooms/:code/react', (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  const room = waveRooms.get(code);
+  if (!room) return res.status(404).json({ error: 'WaveRoom not found.' });
+
+  const { emoji, userName } = req.body || {};
+  if (!emoji) return res.status(400).json({ error: 'emoji is required.' });
+  const now = Date.now();
+  room.reactions.push({
+    id: `${now}-${Math.random().toString(36).slice(2, 6)}`,
+    emoji: String(emoji).slice(0, 8),
+    userName: String(userName || 'Listener'),
+    ts: now,
+  });
+  if (room.reactions.length > 15) room.reactions = room.reactions.slice(-15);
+  res.json({ ok: true });
+});
+
+app.post('/api/rooms/:code/leave', (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  const room = waveRooms.get(code);
+  if (!room) return res.json({ ok: true });
+
+  const uid = String((req.body && req.body.userId) || '');
+  if (uid === room.hostId) {
+    waveRooms.delete(code);
+  } else if (uid) {
+    room.listeners.delete(uid);
+  }
+  res.json({ ok: true });
+});
+
 app.listen(PORT, () => {
   console.log(`Soundify backend listening on port ${PORT}`);
   connectDB().catch(console.error);
