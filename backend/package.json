@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "postinstall": "python3 -m pip install --upgrade --no-cache-dir yt-dlp yt-dlp-ejs || pip install --upgrade --no-cache-dir yt-dlp yt-dlp-ejs || true",
+    "postinstall": "node -e \"const fs=require('fs'),path=require('path'),{execSync}=require('child_process');if(process.platform==='linux'){try{execSync('mkdir -p node_modules/.bin && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o node_modules/.bin/yt-dlp && chmod +x node_modules/.bin/yt-dlp',{stdio:'inherit'})}catch(e){console.warn('yt-dlp linux download skipped:',e.message)}}\"",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

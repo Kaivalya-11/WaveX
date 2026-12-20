@@ -84,9 +84,6 @@ function resolveYtDlp() {
       console.warn(`[Stream Diagnostic] Ignoring Windows-specific YTDLP_PATH ("${customPath}") on ${process.platform} runtime.`);
     } else if (fs.existsSync(customPath)) {
       return customPath;
-    } else if (!customPath.includes('/') && !customPath.includes('\\')) {
-      // Named binary intended for system PATH lookup
-      return customPath;
     }
   }
 
@@ -115,7 +112,10 @@ function resolveYtDlp() {
     }
   }
 
-  // Default to PATH lookup
+  // Default to custom bare command name (if valid) or PATH lookup
+  if (customPath && !customPath.includes('/') && !customPath.includes('\\')) {
+    return customPath;
+  }
   return 'yt-dlp';
 }
 
