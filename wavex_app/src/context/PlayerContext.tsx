@@ -172,7 +172,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             ? track.src
             : getStreamUrl(track.id);
         console.log('[WaveX Player] Loading stream:', streamUri);
-        player.replace({ uri: streamUri, name: track.title });
+        player.replace({
+          uri: streamUri,
+          headers: { 'ngrok-skip-browser-warning': 'true' },
+          name: track.title,
+        });
         player.play();
 
         // Prefetch next track's stream URL in background for instant skip/auto-next
