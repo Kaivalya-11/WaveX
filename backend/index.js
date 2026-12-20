@@ -130,7 +130,7 @@ function runStartupDiagnostic(binaryPath) {
   console.log(`[Stream Diagnostic] OS: ${process.platform} (${process.arch}) | Node: ${process.version}`);
   console.log(`[Stream Diagnostic] Configured yt-dlp binary path: ${binaryPath}`);
 
-  execFile(binaryPath, ['--version'], { timeout: 8000 }, (err, stdout, stderr) => {
+  execFile(binaryPath, ['--version'], { timeout: 15000 }, (err, stdout, stderr) => {
     if (err) {
       console.warn(`[Stream Diagnostic] [WARNING] yt-dlp executable check failed for "${binaryPath}":`);
       console.warn(`  - Error Code: ${err.code || 'UNKNOWN'}`);
