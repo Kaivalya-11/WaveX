@@ -509,6 +509,12 @@ app.get('/api/search', async (req, res) => {
       };
     });
 
+    // Pre-warm stream URLs for top 4 search results in background to cut play latency
+    if (upstreamRateLimitUntil <= Date.now()) {
+      const topIds = tracks.slice(0, 4).map(t => t.id).filter(id => id && VIDEO_ID_REGEX.test(id));
+      Promise.allSettled(topIds.map(id => getStreamUrl(id))).catch(() => {});
+    }
+
     res.json(tracks);
   } catch (err) {
     handleUpstreamError(res, err, '/api/search');
@@ -618,14 +624,137 @@ app.head('/api/stream', async (req, res) => {
   }
 });
 
+const INITIAL_CHUNK_BYTES = 256 * 1024; // Fast 256 KB first chunk for instant playback start
+const STREAM_CHUNK_BYTES = 1024 * 1024; // 1 MB subsequent chunks avoid YouTube's ~30 KB/s throttle
+
+async function fetchCdnRange(audioUrl, rangeHeader, videoId) {
+  let currentUrl = audioUrl;
+  let resp = await undiciRequest(currentUrl, {
+    method: 'GET',
+    headers: { 'User-Agent': 'Mozilla/5.0', Range: rangeHeader },
+  });
+
+  if (resp.statusCode === 403) {
+    if (resp.body && typeof resp.body.destroy === 'function') resp.body.destroy();
+    streamUrlCache.delete(videoId);
+    currentUrl = await getStreamUrl(videoId);
+    resp = await undiciRequest(currentUrl, {
+      method: 'GET',
+      headers: { 'User-Agent': 'Mozilla/5.0', Range: rangeHeader },
+    });
+  }
+  return { resp, audioUrl: currentUrl };
+}
+
+async function streamChunkedToResponse(req, res, initialUrl, videoId, startByte) {
+  let aborted = false;
+  let activeBody = null;
+  const onClose = () => {
+    aborted = true;
+    if (activeBody && typeof activeBody.destroy === 'function') activeBody.destroy();
+  };
+  req.on('close', onClose);
+  res.on('finish', () => req.off('close', onClose));
+
+  let offset = startByte;
+  let totalSize = null;
+  let audioUrl = initialUrl;
+
+  try {
+    while (!aborted && (totalSize === null || offset < totalSize)) {
+      const chunkSize = offset === startByte ? INITIAL_CHUNK_BYTES : STREAM_CHUNK_BYTES;
+      const endByte = totalSize !== null
+        ? Math.min(offset + chunkSize - 1, totalSize - 1)
+        : offset + chunkSize - 1;
+      const result = await fetchCdnRange(audioUrl, `bytes=${offset}-${endByte}`, videoId);
+      audioUrl = result.audioUrl;
+      const upstream = result.resp;
+      activeBody = upstream.body;
+
+      if (upstream.statusCode >= 400) {
+        if (activeBody && typeof activeBody.destroy === 'function') activeBody.destroy();
+        if (!res.headersSent) {
+          return res.status(upstream.statusCode).json({
+            error: `Upstream audio provider returned HTTP ${upstream.statusCode}`,
+            status: upstream.statusCode,
+          });
+        }
+        return res.end();
+      }
+
+      if (!res.headersSent) {
+        const contentRange = upstream.headers['content-range'];
+        const match = contentRange && String(contentRange).match(/\/(\d+)$/);
+        totalSize = match ? parseInt(match[1], 10) : null;
+
+        res.setHeader('Content-Type', upstream.headers['content-type'] || 'audio/mp4');
+        res.setHeader('Accept-Ranges', 'bytes');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        if (totalSize !== null) {
+          res.setHeader('Content-Length', String(totalSize - startByte));
+          if (startByte > 0) {
+            res.setHeader('Content-Range', `bytes ${startByte}-${totalSize - 1}/${totalSize}`);
+            res.status(206);
+          } else {
+            res.status(200);
+          }
+        } else {
+          res.status(upstream.statusCode);
+        }
+      }
+
+      let bytesInChunk = 0;
+      for await (const buf of upstream.body) {
+        if (aborted) break;
+        bytesInChunk += buf.length;
+        if (!res.write(buf)) {
+          await new Promise((resolve) => res.once('drain', resolve));
+        }
+      }
+      activeBody = null;
+
+      if (bytesInChunk === 0) break;
+      offset += bytesInChunk;
+      if (totalSize === null && upstream.statusCode === 200) break;
+    }
+
+    if (!aborted && !res.writableEnded) res.end();
+  } catch (err) {
+    if (!aborted && !res.headersSent) {
+      handleUpstreamError(res, err, '/api/stream');
+    } else if (!res.writableEnded) {
+      res.end();
+    }
+  }
+}
+
+app.get('/api/stream/prefetch', async (req, res) => {
+  const videoId = req.query.videoId;
+  if (!videoId || !VIDEO_ID_REGEX.test(videoId)) {
+    return res.status(400).json({ error: 'A valid 11-character videoId is required.' });
+  }
+  getStreamUrl(videoId).catch(() => {});
+  res.json({ queued: true, videoId });
+});
+
 app.get('/api/stream', async (req, res) => {
   const videoId = req.query.videoId;
   if (!videoId || !VIDEO_ID_REGEX.test(videoId)) {
     return res.status(400).json({ error: 'A valid 11-character videoId is required.' });
   }
+  const rangeHeader = req.headers['range'];
+  console.log(`[Stream Req] ${videoId} | Range: ${rangeHeader || 'none'} | UA: ${(req.headers['user-agent'] || '').slice(0, 40)}`);
 
   try {
     let audioUrl = await getStreamUrl(videoId);
+
+    // Unbounded requests (no Range or open-ended "bytes=N-") are chunked to bypass YouTube's 30 KB/s throttle
+    const openRangeMatch = rangeHeader ? rangeHeader.match(/^bytes=(\d+)-$/i) : null;
+    if (!rangeHeader || openRangeMatch) {
+      const startByte = openRangeMatch ? parseInt(openRangeMatch[1], 10) : 0;
+      return await streamChunkedToResponse(req, res, audioUrl, videoId, startByte);
+    }
+
     let upstreamResp = await undiciRequest(audioUrl, {
       method: 'GET',
       headers: buildCdnHeaders(req),
@@ -674,6 +803,7 @@ app.get('/api/stream', async (req, res) => {
     });
 
     upstreamResp.body.on('error', (err) => {
+      if (req.destroyed || err.message === 'Request aborted') return;
       console.error('[Stream Pipe Error] for', videoId, err.message);
       if (!res.headersSent) {
         res.status(502).json({ error: 'Audio stream pipe failed' });
@@ -755,6 +885,10 @@ app.get('/api/download', async (req, res) => {
 app.listen(PORT, () => {
   console.log(`Soundify backend listening on port ${PORT}`);
   connectDB().catch(console.error);
+  // Pre-warm featured track so first tap on Home plays immediately
+  setTimeout(() => {
+    getStreamUrl('S1jo8K4kDJc').catch(() => {});
+  }, 1500);
 });
 
 module.exports = { app, resolveYtDlp, getStreamUrl, sanitizeDiagnosticText, isRateLimitError, isUnavailableError };
