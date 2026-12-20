@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "WaveX",
+    "slug": "wavex-app",
+    "scheme": "wavex",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#80C2C3",
+    "ios": {
+      "supportsTablet": true,
+      "buildNumber": "1",
+      "icon": "./assets/icon.png"
+    },
+    "android": {
+      "package": "com.wavex.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#80C2C3",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "@react-native-google-signin/google-signin",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/wavex-logo.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#80C2C3"
+        }
+      ],
+      "expo-asset",
+      "expo-status-bar"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "cb272364-92d1-4a53-8d50-a74533650b0d"
+      }
+    },
+    "owner": "kaivalya_11"
+  }
+}
