@@ -42,7 +42,7 @@
   --text-secondary: var(--wx-text-muted);
   --accent: var(--wx-cyan);
   --border: var(--wx-border);
-  --font-family: "Space Mono", "Courier New", monospace;
+  --font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
   --font: var(--font-family);
   --space-xs: 4px;
   --space-sm: 8px;
@@ -68,13 +68,17 @@
 html, body {
   background: var(--wx-bg);
   width: 100%;
-  height: 100%;
+  min-height: 100%;
   color: var(--wx-text);
   font-family: var(--font-family);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizelegibility;
-  overflow: hidden;
+  overflow: hidden auto;
+}
+
+html.lenis, html.lenis body {
+  height: auto;
 }
 
 ::-webkit-scrollbar {

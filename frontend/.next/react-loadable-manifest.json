@@ -10,5 +10,11 @@
     "files": [
       "static/chunks/899.5ce6b3cbad015b59.js"
     ]
+  },
+  "app\\page.tsx -> locomotive-scroll": {
+    "id": 4308,
+    "files": [
+      "static/chunks/308.05126ac518eb78b9.js"
+    ]
   }
 }

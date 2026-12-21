@@ -215,8 +215,8 @@ export default function RetroWindow({
     activeView === 'start'
       ? '/home/fun - qutebrowser'
       : currentTrack
-      ? `${currentTrack.artist} - ${currentTrack.title}`
-      : 'Oasis - Wonderwall - Remastered';
+        ? `${currentTrack.artist} - ${currentTrack.title}`
+        : 'Oasis - Wonderwall - Remastered';
 
   return (
     <main
@@ -738,8 +738,11 @@ export default function RetroWindow({
             {activeView === 'home' && (
               <div style={{ flex: 1, overflowY: 'auto' }}>
                 <HomeView
-                  setActiveView={setActiveView}
-                  setActivePlaylist={setActivePlaylist}
+                  onOpenSettings={() => setActiveView('settings')}
+                  onSearchArtist={(q) => {
+                    setSearchQuery(q);
+                    setActiveView('search');
+                  }}
                 />
               </div>
             )}
@@ -748,8 +751,8 @@ export default function RetroWindow({
             {activeView === 'search' && (
               <div style={{ flex: 1, overflowY: 'auto' }}>
                 <SearchView
-                  search={searchQuery}
-                  onSearchChange={setSearchQuery}
+                  initialQuery={searchQuery}
+                  onAddToPlaylist={() => {}}
                 />
               </div>
             )}

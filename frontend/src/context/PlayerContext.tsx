@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useRef, useState, useEffect, ReactNode } from "react";
 import { useAuth } from "./AuthContext";
 import { useNotification } from "./NotificationContext";
-import { API_BASE_URL } from "../services/api";
+import { API_BASE_URL, searchTracks } from "../services/api";
 import { Track } from "@/types/music";
 import { CORE_TRACKS, getFallbackCover } from "@/lib/mediaAssets";
 
@@ -16,6 +16,7 @@ declare global {
 
 interface PlayerContextType {
   currentTrack: Track | null;
+  queue: Track[];
   isPlaying: boolean;
   togglePlay: () => void;
   playTrack: (track: Track, trackList?: Track[]) => void;
@@ -26,6 +27,11 @@ interface PlayerContextType {
   setShuffle: (shuffle: boolean) => void;
   repeat: "off" | "all" | "one";
   setRepeat: (repeat: "off" | "all" | "one") => void;
+  sleepTimerRemaining: number | null;
+  setSleepTimer: (minutes: number | null) => void;
+  playNextInQueue: (track: Track) => void;
+  moveQueueItem: (fromIndex: number, toIndex: number) => void;
+  removeFromQueue: (trackId: string) => void;
   liked: Set<string>;
   likedTracks: Track[];
   toggleLike: (track: Track) => void;
@@ -43,28 +49,34 @@ interface PlayerContextType {
 
 const PlayerContext = createContext<PlayerContextType>({
   currentTrack: null,
+  queue: [],
   isPlaying: false,
-  togglePlay: () => {},
-  playTrack: () => {},
+  togglePlay: () => { },
+  playTrack: () => { },
   progress: 0,
   duration: 0,
-  seek: () => {},
+  seek: () => { },
   shuffle: false,
-  setShuffle: () => {},
+  setShuffle: () => { },
   repeat: "off",
-  setRepeat: () => {},
+  setRepeat: () => { },
+  sleepTimerRemaining: null,
+  setSleepTimer: () => { },
+  playNextInQueue: () => { },
+  moveQueueItem: () => { },
+  removeFromQueue: () => { },
   liked: new Set(),
   likedTracks: [],
-  toggleLike: () => {},
+  toggleLike: () => { },
   recentlyPlayed: [],
-  playNext: () => {},
-  playPrev: () => {},
+  playNext: () => { },
+  playPrev: () => { },
   isBuffering: false,
   hasError: false,
   volume: 1,
-  setVolume: () => {},
+  setVolume: () => { },
   isMuted: false,
-  setIsMuted: () => {},
+  setIsMuted: () => { },
 });
 
 const YOUTUBE_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/;
@@ -84,6 +96,8 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const [duration, setDuration] = useState(0);
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState<"off" | "all" | "one">("off");
+  const [sleepTimerRemaining, setSleepTimerRemaining] = useState<number | null>(null);
+  const preFadeVolumeRef = useRef<number>(1);
   const { currentUser } = useAuth();
   const { showPrompt } = useNotification();
 
@@ -95,7 +109,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) return parsed;
         }
-      } catch {}
+      } catch { }
     }
     return CORE_TRACKS;
   });
@@ -110,7 +124,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
             return new Set(parsed.map((item: any) => item.trackId || item.id));
           }
         }
-      } catch {}
+      } catch { }
     }
     return new Set(CORE_TRACKS.map(t => t.id));
   });
@@ -122,7 +136,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const [isMuted, setIsMuted] = useState(false);
 
   const playRequestIdRef = useRef(0);
-  const handleNextRef = useRef<() => void>(() => {});
+  const handleNextRef = useRef<() => void>(() => { });
 
   // Keep currentTrackRef in sync
   useEffect(() => {
@@ -151,7 +165,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
             setLiked(new Set(mapped.map(t => t.id)));
             try {
               localStorage.setItem("wavex_liked_songs", JSON.stringify(mapped));
-            } catch {}
+            } catch { }
           }
         })
         .catch(err => console.warn('[WaveX Player] Likes sync notice:', err.message));
@@ -253,7 +267,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
 
     return () => {
       if (ytPlayerRef.current && typeof ytPlayerRef.current.destroy === 'function') {
-        try { ytPlayerRef.current.destroy(); } catch {}
+        try { ytPlayerRef.current.destroy(); } catch { }
       }
     };
   }, []);
@@ -527,7 +541,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
     // Attempt HTML5 streaming
     activeEngineRef.current = 'html5';
     if (ytPlayerRef.current && typeof ytPlayerRef.current.pauseVideo === 'function') {
-      try { ytPlayerRef.current.pauseVideo(); } catch {}
+      try { ytPlayerRef.current.pauseVideo(); } catch { }
     }
 
     if (audioRef.current) {
@@ -581,7 +595,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (!queue.length) return;
     let nextIndex = queue.findIndex((t) => t.id === currentTrack?.id);
     if (shuffle) {
@@ -591,10 +605,95 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
     }
 
     if (nextIndex >= queue.length) {
-      if (repeat === "all") nextIndex = 0;
-      else return;
+      if (repeat === "all") {
+        nextIndex = 0;
+      } else if (currentTrack) {
+        const existing = new Set(queue.map((t) => t.id));
+        const seedArtist = (currentTrack.artist || "").split(/,|•|&|ft\.|feat\./i)[0].trim();
+        const query = seedArtist ? `${seedArtist} hits` : currentTrack.title;
+        try {
+          const found = await searchTracks(query);
+          let fresh = found.filter((t) => !existing.has(t.id)).slice(0, 6);
+          if (fresh.length === 0) fresh = CORE_TRACKS.filter((t) => !existing.has(t.id));
+          if (fresh.length > 0) {
+            playTrack(fresh[0], [...queue, ...fresh]);
+            return;
+          }
+        } catch {
+          const fallback = CORE_TRACKS.filter((t) => !existing.has(t.id));
+          if (fallback.length > 0) {
+            playTrack(fallback[0], [...queue, ...fallback]);
+            return;
+          }
+        }
+        return;
+      } else {
+        return;
+      }
     }
     playTrack(queue[nextIndex], queue);
+  };
+
+  const setSleepTimer = (minutes: number | null) => {
+    if (!minutes || minutes <= 0) {
+      setSleepTimerRemaining(null);
+      setVolume(preFadeVolumeRef.current || 1);
+      return;
+    }
+    preFadeVolumeRef.current = volume || 1;
+    setSleepTimerRemaining(Math.round(minutes * 60));
+  };
+
+  useEffect(() => {
+    if (sleepTimerRemaining === null) return;
+    const timer = setInterval(() => {
+      setSleepTimerRemaining((prev) => {
+        if (prev === null) return null;
+        const next = prev - 1;
+        if (next <= 0) {
+          if (isPlaying) togglePlay();
+          setVolume(preFadeVolumeRef.current || 1);
+          return null;
+        }
+        if (next <= 30) {
+          setVolume(Math.max(0.02, (preFadeVolumeRef.current || 1) * (next / 30)));
+        }
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [sleepTimerRemaining !== null]);
+
+  const playNextInQueue = (track: Track) => {
+    if (!currentTrack) {
+      playTrack(track);
+      return;
+    }
+    if (track.id === currentTrack.id) return;
+    setQueue((prev) => {
+      const cleaned = prev.filter((t) => t.id !== track.id);
+      const curIdx = cleaned.findIndex((t) => t.id === currentTrack.id);
+      const next = [...cleaned];
+      next.splice(curIdx >= 0 ? curIdx + 1 : 0, 0, track);
+      return next;
+    });
+    showPrompt(`Queued "${track.title}" next`, "success");
+  };
+
+  const moveQueueItem = (fromIndex: number, toIndex: number) => {
+    setQueue((prev) => {
+      if (fromIndex < 0 || toIndex < 0 || fromIndex >= prev.length || toIndex >= prev.length || fromIndex === toIndex) {
+        return prev;
+      }
+      const next = [...prev];
+      const [item] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, item);
+      return next;
+    });
+  };
+
+  const removeFromQueue = (trackId: string) => {
+    setQueue((prev) => prev.filter((t) => t.id !== trackId));
   };
 
   const handlePrev = () => {
@@ -645,7 +744,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
       }
       try {
         localStorage.setItem("wavex_liked_songs", JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
 
@@ -676,6 +775,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
     <PlayerContext.Provider
       value={{
         currentTrack,
+        queue,
         isPlaying,
         togglePlay,
         playTrack,
@@ -686,6 +786,11 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
         setShuffle,
         repeat,
         setRepeat,
+        sleepTimerRemaining,
+        setSleepTimer,
+        playNextInQueue,
+        moveQueueItem,
+        removeFromQueue,
         liked,
         likedTracks,
         toggleLike,

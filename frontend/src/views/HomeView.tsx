@@ -1,644 +1,251 @@
 "use client";
 
-import React, { useState } from 'react';
-import {
-  Play, Pause, Heart, Plus, Search, Clock, Music2
-} from 'lucide-react';
-import { usePlayer } from '../context/PlayerContext';
-import { useAuth } from '../context/AuthContext';
-import { Track, Playlist } from '@/types/music';
-import {
-  FEATURED_TRACK,
-  POPULAR_ARTISTS_LIST,
-  CORE_TRACKS,
-  getFallbackCover,
-} from '@/lib/mediaAssets';
-
-function formatTime(s: number): string {
-  if (!s || isNaN(s)) return '0:00';
-  const m = Math.floor(s / 60);
-  const sec = Math.floor(s % 60);
-  return `${m}:${sec.toString().padStart(2, '0')}`;
-}
-
-const POPULAR_ARTISTS = POPULAR_ARTISTS_LIST;
-const JUMP_BACK_IN_TRACKS: Track[] = CORE_TRACKS.slice(0, 6);
+import React, { useEffect, useState } from 'react';
+import { Heart, Moon, Pause, Play, Sun } from '@phosphor-icons/react';
+import { useAuth } from '@/context/AuthContext';
+import { usePlayer } from '@/context/PlayerContext';
+import { useTheme } from '@/context/ThemeContext';
+import { CORE_TRACKS, FEATURED_TRACK, POPULAR_ARTISTS_LIST, getFallbackCover } from '@/lib/mediaAssets';
+import { fetchFeaturedTracks, searchTracks } from '@/services/api';
+import { Track } from '@/types/music';
+import { WaveXWordmark } from '@/components/WaveXWordmark';
 
 interface HomeViewProps {
-  setActiveView: (view: string) => void;
-  setActivePlaylist: (playlist: Playlist | null) => void;
+  onOpenSettings: () => void;
+  onSearchArtist: (artist: string) => void;
+  hideHeader?: boolean;
 }
 
-export default function HomeView({ setActiveView, setActivePlaylist }: HomeViewProps) {
-  const { currentTrack, isPlaying, playTrack, liked, toggleLike } = usePlayer();
+export default function HomeView({ onOpenSettings, onSearchArtist, hideHeader = false }: HomeViewProps) {
   const { currentUser } = useAuth();
-  const [subTab, setSubTab] = useState('Browse');
-  const [searchQuery, setSearchQuery] = useState('');
+  const { currentTrack, isPlaying, liked, recentlyPlayed, playTrack, toggleLike } = usePlayer();
+  const { colors, isDark, toggleTheme } = useTheme();
 
-  const featuredTrack = FEATURED_TRACK;
+  const [featuredTracks, setFeaturedTracks] = useState<Track[]>(CORE_TRACKS);
+  const [topCharts, setTopCharts] = useState<Track[]>([]);
+  const [newReleases, setNewReleases] = useState<Track[]>([]);
 
-  const getGreeting = () => {
-    const h = new Date().getHours();
-    const name = currentUser ? `, ${currentUser.displayName?.split(' ')[0] || 'Kaivalya'}` : ', Kaivalya';
-    if (h < 12) return `Good Morning${name}`;
-    if (h < 17) return `Good Afternoon${name}`;
-    if (h < 21) return `Good Evening${name}`;
-    return `Good Night${name}`;
+  useEffect(() => {
+    Promise.allSettled([
+      fetchFeaturedTracks(),
+      searchTracks('top 50 global hits'),
+      searchTracks('latest new release songs'),
+    ]).then(([featRes, chartsRes, relRes]) => {
+      if (featRes.status === 'fulfilled' && featRes.value.length > 0) setFeaturedTracks(featRes.value);
+      if (chartsRes.status === 'fulfilled' && chartsRes.value.length > 0) setTopCharts(chartsRes.value.slice(0, 6));
+      if (relRes.status === 'fulfilled' && relRes.value.length > 0) setNewReleases(relRes.value.slice(0, 6));
+    });
+  }, []);
+
+  const avatar =
+    currentUser?.photoURL?.replace(/=s96-c/, '=s200-c') ||
+    `https://api.dicebear.com/9.x/thumbs/png?seed=${encodeURIComponent(currentUser?.displayName || 'WaveX')}`;
+
+  const renderGridCard = (track: Track, list: Track[], keyPrefix: string, rank?: number) => {
+    const active = currentTrack?.id === track.id;
+    const isLiked = liked.has(track.id);
+    return (
+      <div
+        key={`${keyPrefix}-${track.id}`}
+        onClick={() => playTrack(track, list)}
+        style={{
+          background: active ? colors.surfaceRaised : colors.surface,
+          border: `1px solid ${active ? colors.borderActive : colors.border}`,
+          borderRadius: 16,
+          padding: 8,
+          cursor: 'pointer',
+        }}
+      >
+        <div style={{ position: 'relative', width: '100%', aspectRatio: '1/1', borderRadius: 12, overflow: 'hidden', marginBottom: 8 }}>
+          <img
+            src={track.cover || getFallbackCover(track.id)}
+            alt={track.title}
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+          {typeof rank === 'number' && (
+            <span style={{ position: 'absolute', top: 6, left: 6, background: 'rgba(15,23,42,0.75)', color: '#FFF', fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 999 }}>
+              #{rank}
+            </span>
+          )}
+          <button
+            onClick={(e) => { e.stopPropagation(); toggleLike(track); }}
+            style={{
+              position: 'absolute', top: 6, right: 6, width: 26, height: 26, borderRadius: '50%',
+              background: 'rgba(15,23,42,0.55)', border: 'none', color: isLiked ? '#EF4444' : '#FFF',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+            }}
+          >
+            <Heart size={13} weight={isLiked ? 'fill' : 'regular'} color={isLiked ? '#EF4444' : '#FFF'} />
+          </button>
+          {active && (
+            <div style={{ position: 'absolute', bottom: 6, right: 6, width: 26, height: 26, borderRadius: '50%', background: colors.accent, color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {isPlaying ? <Pause size={12} weight="fill" color="#FFF" /> : <Play size={12} weight="fill" color="#FFF" />}
+            </div>
+          )}
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 700, color: active ? colors.accent : colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {track.title}
+        </div>
+        <div style={{ fontSize: 11, color: colors.textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {track.artist}
+        </div>
+      </div>
+    );
   };
 
-  const handleSubTabClick = (tab: string) => {
-    setSubTab(tab);
-    if (tab === 'Top 2024 Charts' || tab === 'New Releases') {
-      setActiveView('search');
-    }
-  };
-
-  const isFeaturedLiked = liked.has(featuredTrack.id);
-  const isFeaturedPlaying = currentTrack?.id === featuredTrack.id && isPlaying;
+  const blastPair = featuredTracks.slice(0, 2);
+  const topTrending = featuredTracks.slice(0, 10);
+  const featuredLiked = liked.has(FEATURED_TRACK.id);
 
   return (
-    <div
-      style={{
-        padding: '24px 32px 100px',
-        maxWidth: 1100,
-        margin: '0 auto',
-        fontFamily: "'Space Mono', 'Courier New', monospace",
-        color: '#1A1A1A',
-        userSelect: 'none',
-      }}
-    >
-      {/* ─── 1. SUB-NAVIGATION BAR (Pills with Neubrutalist Borders) ─── */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 26,
-          flexWrap: 'wrap',
-          gap: 14,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          {['Browse', 'Top 2024 Charts', 'New Releases', 'New Feed', 'Shuffle Play'].map(tab => {
-            const isActive = subTab === tab;
-            return (
-              <button
-                key={tab}
-                onClick={() => handleSubTabClick(tab)}
-                style={{
-                  background: isActive ? '#9FD0CB' : '#FAF7F0',
-                  border: '2px solid #1A1A1A',
-                  borderRadius: '8px',
-                  boxShadow: isActive ? '2px 2px 0px #1A1A1A' : '1px 1px 0px #1A1A1A',
-                  color: '#1A1A1A',
-                  fontSize: 12.5,
-                  fontWeight: isActive ? 700 : 600,
-                  cursor: 'pointer',
-                  padding: '6px 14px',
-                  transition: 'transform 0.1s ease',
-                  fontFamily: "'Space Mono', monospace",
-                }}
-                onMouseDown={e => (e.currentTarget.style.transform = 'scale(0.96)')}
-                onMouseUp={e => (e.currentTarget.style.transform = 'scale(1)')}
-              >
-                {tab}
-              </button>
-            );
-          })}
-        </div>
+    <div style={{ padding: '16px 24px 40px', maxWidth: 1200, margin: '0 auto' }}>
+      {/* Top Header: Avatar + WaveXWordmark + Icon-Only Theme Toggle (shown on mobile) */}
+      {!hideHeader && (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
+        <button
+          onClick={onOpenSettings}
+          title="Account & Settings"
+          style={{ position: 'relative', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+        >
+          <img src={avatar} alt="Profile" style={{ width: 38, height: 38, borderRadius: '50%', border: `1.5px solid ${colors.border}`, objectFit: 'cover' }} />
+          <span style={{ position: 'absolute', right: -1, top: -1, width: 11, height: 11, borderRadius: '50%', background: colors.badgeGreen, border: `2px solid ${colors.bg}` }} />
+        </button>
 
-        {/* Search Input Box */}
-        <div
+        <WaveXWordmark size={25} />
+
+        <button
+          onClick={toggleTheme}
+          aria-label="Toggle theme"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            background: '#FAF7F0',
-            border: '2px solid #1A1A1A',
-            borderRadius: '10px',
-            boxShadow: '2px 2px 0px #1A1A1A',
-            padding: '8px 14px',
-            width: 280,
+            width: 38, height: 38, borderRadius: '50%',
+            background: colors.surface, border: `1px solid ${colors.border}`,
+            color: colors.accent, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
           }}
         >
-          <Search size={14} color="#1A1A1A" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter') {
-                setActiveView('search');
-              }
-            }}
-            placeholder="Search songs, artists, albums..."
-            style={{
-              background: 'transparent',
-              border: 'none',
-              outline: 'none',
-              color: '#1A1A1A',
-              fontSize: 12,
-              fontWeight: 600,
-              width: '100%',
-              fontFamily: "'Space Mono', monospace",
-            }}
-          />
-        </div>
+          {isDark ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
       </div>
+      )}
 
-      {/* ─── 2. GREETING HEADER (Matching Screenshot) ─── */}
+      {/* Exclusive Playlist Hero */}
       <div style={{ marginBottom: 26 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.4, color: colors.eyebrow, marginBottom: 4 }}>EXCLUSIVE PLAYLIST</div>
+        <h2 style={{ fontSize: 22, fontWeight: 800, color: colors.text, margin: '0 0 12px' }}>Best Picks for You</h2>
         <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            fontSize: '26px',
-            fontWeight: 700,
-            color: '#1A1A1A',
-            letterSpacing: '-0.4px',
-          }}
+          onClick={() => playTrack(FEATURED_TRACK, featuredTracks)}
+          style={{ position: 'relative', height: 210, borderRadius: 24, overflow: 'hidden', cursor: 'pointer' }}
         >
-          <span style={{ fontSize: '26px', lineHeight: 1 }}>☀️</span>
-          <span>{getGreeting()}</span>
-        </div>
-        <p
-          style={{
-            color: '#666',
-            fontSize: '12.5px',
-            margin: '6px 0 0',
-            fontWeight: 600,
-            fontFamily: "'Space Mono', monospace",
-          }}
-        >
-          {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-        </p>
-      </div>
-
-      {/* ─── 3. CURATED FEATURED TRACK HERO CARD ─── */}
-      <div
-        onClick={() => playTrack(featuredTrack, JUMP_BACK_IN_TRACKS)}
-        style={{
-          background: '#FAF7F0',
-          border: '2.5px solid #1A1A1A',
-          borderRadius: '16px',
-          boxShadow: '5px 5px 0px #1A1A1A',
-          padding: '24px',
-          marginBottom: 36,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          cursor: 'pointer',
-          gap: 24,
-          flexWrap: 'wrap',
-          transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-        }}
-        onMouseEnter={e => {
-          e.currentTarget.style.transform = 'translateY(-2px)';
-          e.currentTarget.style.boxShadow = '6px 6px 0px #1A1A1A';
-        }}
-        onMouseLeave={e => {
-          e.currentTarget.style.transform = 'translateY(0)';
-          e.currentTarget.style.boxShadow = '5px 5px 0px #1A1A1A';
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 22, minWidth: 280 }}>
-          {/* Cover Art with 2px black border */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={featuredTrack.cover}
-            alt={featuredTrack.title}
-            onError={e => {
-              (e.currentTarget as HTMLImageElement).src = getFallbackCover(featuredTrack.id);
-            }}
-            style={{
-              width: 136,
-              height: 136,
-              borderRadius: 12,
-              objectFit: 'cover',
-              border: '2px solid #1A1A1A',
-              boxShadow: '3px 3px 0px #1A1A1A',
-              flexShrink: 0,
-            }}
-          />
-
-          <div>
-            {/* Golden Curated Badge */}
-            <span
-              style={{
-                display: 'inline-block',
-                background: '#FFE28A',
-                border: '1.5px solid #1A1A1A',
-                color: '#1A1A1A',
-                fontSize: 10.5,
-                fontWeight: 700,
-                padding: '3px 10px',
-                borderRadius: 9999,
-                letterSpacing: 0.5,
-                textTransform: 'uppercase',
-                marginBottom: 10,
-                boxShadow: '1px 1px 0px #1A1A1A',
-              }}
-            >
-              ✦ CURATED FEATURED TRACK
+          <img src={FEATURED_TRACK.cover} alt={FEATURED_TRACK.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(10,12,24,0.82), rgba(10,12,24,0.12))' }} />
+          <div style={{ position: 'absolute', top: 14, left: 14, right: 14, display: 'flex', justifyContent: 'space-between' }}>
+            <span style={{ background: 'rgba(15,23,42,0.55)', color: '#FFF', padding: '5px 12px', borderRadius: 999, fontSize: 11, fontWeight: 700 }}>
+              Trending #1
             </span>
-
-            {/* Title */}
-            <h2
-              style={{
-                fontSize: 24,
-                fontWeight: 700,
-                color: '#1A1A1A',
-                margin: '0 0 6px',
-                letterSpacing: -0.5,
-              }}
+            <button
+              onClick={(e) => { e.stopPropagation(); toggleLike(FEATURED_TRACK); }}
+              style={{ width: 34, height: 34, borderRadius: '50%', background: 'rgba(255,255,255,0.22)', border: 'none', color: featuredLiked ? '#EF4444' : '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
             >
-              {featuredTrack.title}
-            </h2>
-
-            {/* Artist Subtitle */}
-            <div style={{ fontSize: 13, color: '#555', fontWeight: 600, marginBottom: 12 }}>
-              {featuredTrack.artist}
-            </div>
-
-            {/* Stats Meta Row */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, color: '#555', fontWeight: 600, flexWrap: 'wrap' }}>
-              <span style={{ color: '#D62828', fontWeight: 700 }}>♥ 83,012 Likes</span>
-              <span>•</span>
-              <span
-                style={{
-                  background: '#9FD0CB',
-                  border: '1px solid #1A1A1A',
-                  color: '#1A1A1A',
-                  padding: '2px 8px',
-                  borderRadius: '6px',
-                  fontWeight: 700,
-                  fontSize: 10.5,
-                }}
-              >
-                Malayalam Trending #1
-              </span>
-              <span>•</span>
-              <span>3:33 min</span>
-            </div>
+              <Heart size={16} weight={featuredLiked ? 'fill' : 'regular'} color={featuredLiked ? '#EF4444' : '#FFF'} />
+            </button>
           </div>
-        </div>
-
-        {/* Action Controls: Circular Heart & Glowing Retro Play Button */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
-          {/* Heart Button */}
-          <button
-            onClick={e => {
-              e.stopPropagation();
-              toggleLike(featuredTrack);
-            }}
-            title={isFeaturedLiked ? 'Remove from Liked' : 'Save to Liked'}
-            style={{
-              width: 46,
-              height: 46,
-              borderRadius: '50%',
-              background: '#FAF7F0',
-              border: '2px solid #1A1A1A',
-              boxShadow: '2px 2px 0px #1A1A1A',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              transition: 'transform 0.1s ease',
-            }}
-            onMouseDown={e => (e.currentTarget.style.transform = 'scale(0.92)')}
-            onMouseUp={e => (e.currentTarget.style.transform = 'scale(1)')}
-          >
-            <Heart
-              size={18}
-              color={isFeaturedLiked ? '#D62828' : '#1A1A1A'}
-              fill={isFeaturedLiked ? '#D62828' : 'none'}
-            />
-          </button>
-
-          {/* Large Retro Play/Pause Button */}
-          <div
-            style={{
-              width: 58,
-              height: 58,
-              borderRadius: '50%',
-              background: '#9FD0CB',
-              border: '2.5px solid #1A1A1A',
-              boxShadow: '3px 3px 0px #1A1A1A',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              cursor: 'pointer',
-              transition: 'transform 0.1s ease',
-            }}
-            onMouseDown={e => (e.currentTarget.style.transform = 'scale(0.92)')}
-            onMouseUp={e => (e.currentTarget.style.transform = 'scale(1)')}
-          >
-            {isFeaturedPlaying ? (
-              <Pause size={24} color="#1A1A1A" />
-            ) : (
-              <Play size={24} color="#1A1A1A" style={{ marginLeft: 3 }} />
-            )}
+          <div style={{ position: 'absolute', bottom: 14, left: 16, right: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: '#FFF' }}>{FEATURED_TRACK.title}</div>
+              <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.84)' }}>{FEATURED_TRACK.artist}</div>
+            </div>
+            <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'rgba(255,255,255,0.24)', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Play size={18} weight="fill" color="#FFF" />
+            </div>
           </div>
         </div>
       </div>
 
-      {/* ─── 4. POPULAR ARTISTS (6 Circular Avatars with Status Tags) ─── */}
-      <div style={{ marginBottom: 36 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#1A1A1A', margin: 0 }}>
-            Popular Artists
-          </h2>
-          <button
-            onClick={() => setActiveView('search')}
-            style={{
-              background: '#FAF7F0',
-              border: '1.5px solid #1A1A1A',
-              borderRadius: '6px',
-              padding: '3px 10px',
-              boxShadow: '2px 2px 0px #1A1A1A',
-              fontSize: 11.5,
-              fontWeight: 700,
-              color: '#1A1A1A',
-              cursor: 'pointer',
-            }}
-          >
-            See all
-          </button>
+      {/* New Releases (Grid View above Blast Today) */}
+      {newReleases.length > 0 && (
+        <div style={{ marginBottom: 26 }}>
+          <h3 style={{ fontSize: 19, fontWeight: 800, color: colors.text, margin: '0 0 10px' }}>New Releases</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: 14 }}>
+            {newReleases.map((t) => renderGridCard(t, newReleases, 'rel'))}
+          </div>
         </div>
+      )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 16 }}>
-          {POPULAR_ARTISTS.map(artist => (
+      {/* Blast Today */}
+      <div style={{ marginBottom: 26 }}>
+        <h3 style={{ fontSize: 19, fontWeight: 800, color: colors.text, margin: '0 0 10px' }}>Blast Today</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+          {blastPair.map((track, idx) => (
             <div
-              key={artist.name}
-              onClick={() => setActiveView('search')}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                textAlign: 'center',
-                cursor: 'pointer',
-                transition: 'transform 0.15s ease',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.transform = 'translateY(-3px)')}
-              onMouseLeave={e => (e.currentTarget.style.transform = 'translateY(0)')}
+              key={`blast-${track.id}`}
+              onClick={() => playTrack(track, featuredTracks)}
+              style={{ background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 20, padding: 14, textAlign: 'center', cursor: 'pointer' }}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={artist.img}
-                alt={artist.name}
-                style={{
-                  width: 86,
-                  height: 86,
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                  border: '2.5px solid #1A1A1A',
-                  boxShadow: '2px 2px 0px #1A1A1A',
-                  marginBottom: 10,
-                }}
-              />
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#1A1A1A' }}>{artist.name}</div>
-              <div
-                style={{
-                  fontSize: 10.5,
-                  color: '#555',
-                  marginTop: 4,
-                  fontWeight: 600,
-                  background: artist.sub === 'Trending Now' ? '#9FD0CB' : '#FAF7F0',
-                  border: '1px solid #1A1A1A',
-                  padding: '1px 8px',
-                  borderRadius: '6px',
-                }}
-              >
-                {artist.sub}
+              <div style={{ position: 'relative', width: 82, height: 82, borderRadius: '50%', border: `3px solid ${colors.border}`, padding: 4, margin: '0 auto 10px' }}>
+                <img src={track.cover || getFallbackCover(track.id)} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                <span style={{ position: 'absolute', bottom: -2, right: -2, width: 22, height: 22, borderRadius: '50%', background: idx === 0 ? colors.badgeGreen : colors.badgeIndigo, color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #FFF' }}>
+                  <Play size={10} weight="fill" color="#FFF" />
+                </span>
               </div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: colors.eyebrow }}>{idx === 0 ? 'PUBLIC MIX' : 'DAILY DROP'}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{track.title}</div>
+              <div style={{ fontSize: 11, color: colors.textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{track.artist}</div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* ─── 5. JUMP BACK IN & YOUR PLAYLISTS GRID ─── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 28, alignItems: 'start' }}>
-        {/* Left Column: Jump Back In */}
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, textTransform: 'uppercase', color: '#1A1A1A' }}>
-              <Clock size={15} color="#1A1A1A" />
-              <span>Jump Back In</span>
-            </div>
-            <span
-              onClick={() => setActiveView('search')}
-              style={{ fontSize: 11, fontWeight: 700, color: '#1A1A1A', textDecoration: 'underline', cursor: 'pointer' }}
-            >
-              See history
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {JUMP_BACK_IN_TRACKS.map(track => {
-              const active = currentTrack?.id === track.id;
-              const isLiked = liked.has(track.id);
-
-              return (
-                <div
-                  key={track.id}
-                  onClick={() => playTrack(track, JUMP_BACK_IN_TRACKS)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: '10px 14px',
-                    borderRadius: 10,
-                    background: active ? '#9FD0CB' : '#FAF7F0',
-                    border: '2px solid #1A1A1A',
-                    boxShadow: '2px 2px 0px #1A1A1A',
-                    cursor: 'pointer',
-                    transition: 'transform 0.1s ease',
-                  }}
-                  onMouseEnter={e => (e.currentTarget.style.transform = 'translateY(-1px)')}
-                  onMouseLeave={e => (e.currentTarget.style.transform = 'translateY(0)')}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={track.cover}
-                    alt={track.title}
-                    onError={e => {
-                      (e.currentTarget as HTMLImageElement).src = getFallbackCover(track.id);
-                    }}
-                    style={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: 6,
-                      objectFit: 'cover',
-                      border: '1.5px solid #1A1A1A',
-                    }}
-                  />
-
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        color: '#1A1A1A',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {track.title}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 11,
-                        color: '#555',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {track.artist}
-                    </div>
-                  </div>
-
-                  <span style={{ fontSize: 11, color: '#555', fontWeight: 600 }}>
-                    {formatTime(track.duration)}
-                  </span>
-
-                  <button
-                    onClick={e => {
-                      e.stopPropagation();
-                      toggleLike(track);
-                    }}
-                    title={isLiked ? 'Unlike' : 'Like'}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      padding: 4,
-                      display: 'flex',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Heart
-                      size={16}
-                      color={isLiked ? '#D62828' : '#1A1A1A'}
-                      fill={isLiked ? '#D62828' : 'none'}
-                    />
-                  </button>
-
-                  <button
-                    onClick={e => {
-                      e.stopPropagation();
-                      playTrack(track, JUMP_BACK_IN_TRACKS);
-                    }}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#1A1A1A',
-                      cursor: 'pointer',
-                      padding: 4,
-                      display: 'flex',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Plus size={16} />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Right Column: Your Playlists */}
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', color: '#1A1A1A' }}>
-              Your Playlists
-            </div>
-            <span
-              onClick={() => setActiveView('playlist')}
-              style={{ fontSize: 11, fontWeight: 700, color: '#1A1A1A', textDecoration: 'underline', cursor: 'pointer' }}
-            >
-              View All
-            </span>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <div
-              onClick={() => {
-                setActivePlaylist({ id: 'trending', name: 'Trending Now', tracks: [] });
-                setActiveView('playlist');
-              }}
-              style={{
-                background: '#FAF7F0',
-                border: '2px solid #1A1A1A',
-                borderRadius: 12,
-                boxShadow: '3px 3px 0px #1A1A1A',
-                padding: '14px',
-                cursor: 'pointer',
-                transition: 'transform 0.1s ease',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.transform = 'translateY(-2px)')}
-              onMouseLeave={e => (e.currentTarget.style.transform = 'translateY(0)')}
-            >
+      {/* Popular Artists */}
+      <div style={{ marginBottom: 26 }}>
+        <h3 style={{ fontSize: 19, fontWeight: 800, color: colors.text, margin: '0 0 10px' }}>Popular Artists</h3>
+        <div style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 6 }}>
+          {POPULAR_ARTISTS_LIST.map((artist, idx) => {
+            const rim = colors.boxColors[idx % colors.boxColors.length];
+            return (
               <div
-                style={{
-                  width: '100%',
-                  aspectRatio: '1/1',
-                  borderRadius: 10,
-                  background: '#9FD0CB',
-                  border: '1.5px solid #1A1A1A',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: 10,
-                }}
+                key={artist.name}
+                onClick={() => onSearchArtist(artist.name)}
+                style={{ width: 92, flexShrink: 0, textAlign: 'center', cursor: 'pointer' }}
               >
-                <Music2 size={30} color="#1A1A1A" />
+                <img
+                  src={artist.img}
+                  alt={artist.name}
+                  style={{ width: 82, height: 82, borderRadius: 16, border: `4px solid ${rim}`, objectFit: 'cover', boxShadow: `0 6px 0 ${rim}`, marginBottom: 8 }}
+                />
+                <div style={{ fontSize: 12, fontWeight: 700, color: colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artist.name}</div>
+                <div style={{ fontSize: 10, color: colors.textMuted }}>{artist.sub}</div>
               </div>
-              <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1A1A1A' }}>Trending...</div>
-              <div style={{ fontSize: 10.5, color: '#555', marginTop: 2, fontWeight: 600 }}>3 tracks • Malayalam</div>
-            </div>
-
-            <div
-              onClick={() => {
-                setActivePlaylist({ id: 'top-malayalam', name: 'Top Hits Malayalam', tracks: [] });
-                setActiveView('playlist');
-              }}
-              style={{
-                background: '#FAF7F0',
-                border: '2px solid #1A1A1A',
-                borderRadius: 12,
-                boxShadow: '3px 3px 0px #1A1A1A',
-                padding: '14px',
-                cursor: 'pointer',
-                transition: 'transform 0.1s ease',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.transform = 'translateY(-2px)')}
-              onMouseLeave={e => (e.currentTarget.style.transform = 'translateY(0)')}
-            >
-              <div
-                style={{
-                  width: '100%',
-                  aspectRatio: '1/1',
-                  borderRadius: 10,
-                  background: '#F4A594',
-                  border: '1.5px solid #1A1A1A',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: 10,
-                }}
-              >
-                <Play size={26} fill="#1A1A1A" color="#1A1A1A" />
-              </div>
-              <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1A1A1A' }}>Top Hits...</div>
-              <div style={{ fontSize: 10.5, color: '#555', marginTop: 2, fontWeight: 600 }}>18 tracks • Mixed</div>
-            </div>
-          </div>
+            );
+          })}
         </div>
       </div>
+
+      {/* Jump Back In (Grid View) */}
+      {recentlyPlayed.length > 0 && (
+        <div style={{ marginBottom: 26 }}>
+          <h3 style={{ fontSize: 19, fontWeight: 800, color: colors.text, margin: '0 0 10px' }}>Jump Back In</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: 14 }}>
+            {recentlyPlayed.slice(0, 4).map((t) => renderGridCard(t, recentlyPlayed, 'recent'))}
+          </div>
+        </div>
+      )}
+
+      {/* Trending Now (Top 10 Grid View) */}
+      <div style={{ marginBottom: 26 }}>
+        <h3 style={{ fontSize: 19, fontWeight: 800, color: colors.text, margin: '0 0 10px' }}>Trending Now</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: 14 }}>
+          {topTrending.map((t, idx) => renderGridCard(t, topTrending, 'trend', idx + 1))}
+        </div>
+      </div>
+
+      {/* Top Charts (Grid View) */}
+      {topCharts.length > 0 && (
+        <div style={{ marginBottom: 26 }}>
+          <h3 style={{ fontSize: 19, fontWeight: 800, color: colors.text, margin: '0 0 10px' }}>Top Charts</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: 14 }}>
+            {topCharts.map((t, idx) => renderGridCard(t, topCharts, 'chart', idx + 1))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

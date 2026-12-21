@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "functions": {
+    "/api/download": {},
+    "/api/stream": {
+      "maxDuration": 120
+    }
+  }
+}

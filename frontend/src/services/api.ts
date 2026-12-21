@@ -113,3 +113,108 @@ export const fetchLyrics = async (title: string, artist?: string): Promise<strin
   return `[00:00.00] No lyrics available for "${title}".`;
 };
 
+// ================= WAVEROOMS (SYNCED LISTENING PARTIES) =================
+export interface WaveRoomListener {
+  userId: string;
+  userName: string;
+  avatar?: string;
+  lastSeen: number;
+}
+
+export interface WaveRoomReaction {
+  id: string;
+  emoji: string;
+  userName: string;
+  ts: number;
+}
+
+export interface WaveRoomState {
+  code: string;
+  hostId: string;
+  hostName: string;
+  track: Track | null;
+  isPlaying: boolean;
+  position: number;
+  serverNow: number;
+  listeners: WaveRoomListener[];
+  reactions: WaveRoomReaction[];
+}
+
+async function fetchWaveRoomJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(text || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as T;
+}
+
+export async function createWaveRoom(payload: {
+  hostId: string;
+  hostName: string;
+  avatar?: string;
+  track: Track | null;
+  isPlaying: boolean;
+  position: number;
+}): Promise<WaveRoomState> {
+  return fetchWaveRoomJson<WaveRoomState>('/api/rooms/create', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function joinWaveRoom(payload: {
+  code: string;
+  userId: string;
+  userName: string;
+  avatar?: string;
+}): Promise<WaveRoomState> {
+  return fetchWaveRoomJson<WaveRoomState>('/api/rooms/join', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchWaveRoom(
+  code: string,
+  user: { userId: string; userName: string; avatar?: string }
+): Promise<WaveRoomState> {
+  const q = `userId=${encodeURIComponent(user.userId)}&userName=${encodeURIComponent(
+    user.userName
+  )}&avatar=${encodeURIComponent(user.avatar || '')}`;
+  return fetchWaveRoomJson<WaveRoomState>(`/api/rooms/${encodeURIComponent(code)}?${q}`);
+}
+
+export async function syncWaveRoom(
+  code: string,
+  payload: { hostId: string; track?: Track | null; isPlaying?: boolean; position?: number }
+): Promise<WaveRoomState> {
+  return fetchWaveRoomJson<WaveRoomState>(`/api/rooms/${encodeURIComponent(code)}/sync`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function sendRoomReaction(
+  code: string,
+  payload: { emoji: string; userName: string }
+): Promise<void> {
+  await fetchWaveRoomJson(`/api/rooms/${encodeURIComponent(code)}/react`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function leaveWaveRoom(code: string, userId: string): Promise<void> {
+  await fetchWaveRoomJson(`/api/rooms/${encodeURIComponent(code)}/leave`, {
+    method: 'POST',
+    body: JSON.stringify({ userId }),
+  });
+}
+

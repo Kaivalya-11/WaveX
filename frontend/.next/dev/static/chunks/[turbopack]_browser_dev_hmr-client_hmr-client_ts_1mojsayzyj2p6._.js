@@ -1,5 +1,4 @@
-(globalThis["TURBOPACK"] || (globalThis["TURBOPACK"] = [])).push([typeof document === "object" ? document.currentScript : undefined,
-"[turbopack]/browser/dev/hmr-client/hmr-client.ts [app-client] (ecmascript)", ((__turbopack_context__) => {
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,"[turbopack]/browser/dev/hmr-client/hmr-client.ts [app-client] (ecmascript)",((__turbopack_context__) => {
 "use strict";
 
 /// <reference path="../../../shared/runtime/runtime-types.d.ts" />
@@ -18,7 +17,10 @@ __turbopack_context__.s([
 ]);
 const TURBOPACK_CHUNK_UPDATE_LISTENERS_GLOBAL = 'TURBOPACK_CHUNK_UPDATE_LISTENERS';
 let lastSeenHmrVersion;
-function connect({ addMessageListener, sendMessage, onUpdateError = console.error, chunkUpdateListenersGlobal }) {
+function connect({ addMessageListener, sendMessage, onUpdateError = console.error, chunkUpdateListenersGlobal, initialHmrVersion }) {
+    // Initialize before replaying socket messages or draining queued listeners.
+    // A previously observed socket version takes priority on reconnection.
+    lastSeenHmrVersion ??= initialHmrVersion;
     addMessageListener((msg)=>{
         switch(msg.type){
             case 'turbopack-connected':
@@ -480,7 +482,6 @@ function triggerUpdate(msg) {
         updateCallbackSets.delete(key);
     }
 }
-}),
-]);
+})]);
 
 //# sourceMappingURL=%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_1mojsayzyj2p6._.js.map

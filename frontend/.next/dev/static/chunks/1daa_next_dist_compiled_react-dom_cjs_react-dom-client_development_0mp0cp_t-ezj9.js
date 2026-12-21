@@ -1,5 +1,4 @@
-(globalThis["TURBOPACK"] || (globalThis["TURBOPACK"] = [])).push([typeof document === "object" ? document.currentScript : undefined,
-"[project]/node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.development.js [app-client] (ecmascript)", ((__turbopack_context__, module, exports) => {
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,"[project]/node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.development.js [app-client] (ecmascript)",((__turbopack_context__, module, exports) => {
 "use strict";
 
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$build$2f$polyfills$2f$process$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = /*#__PURE__*/ __turbopack_context__.i("[project]/node_modules/next/dist/build/polyfills/process.js [app-client] (ecmascript)");
@@ -3069,7 +3068,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
         var length = 32 - clz32(totalChildren) + baseLength;
         if (30 < length) {
             var numberOfOverflowBits = baseLength - baseLength % 5;
-            length = (baseIdWithLeadingBit & (1 << numberOfOverflowBits) - 1).toString(32);
+            length = (baseIdWithLeadingBit & (1 << numberOfOverflowBits) - 1).toString(32).padStart(numberOfOverflowBits / 5, "0");
             baseIdWithLeadingBit >>= numberOfOverflowBits;
             baseLength -= numberOfOverflowBits;
             treeContextId = 1 << 32 - clz32(totalChildren) + baseLength | index << baseLength | baseIdWithLeadingBit;
@@ -3630,7 +3629,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
         var trackedThenables = thenableState.thenables;
         index = trackedThenables[index];
         void 0 === index ? trackedThenables.push(thenable) : index !== thenable && (thenableState.didWarnAboutUncachedPromise || (thenableState.didWarnAboutUncachedPromise = !0, console.error("A component was suspended by an uncached promise. Creating promises inside a Client Component or hook is not yet supported, except via a Suspense-compatible library or framework.")), thenable.then(noop$1, noop$1), thenable = index);
-        if (void 0 === thenable._debugInfo) {
+        if (void 0 === thenable._debugInfo && Object.isExtensible(thenable)) {
             thenableState = performance.now();
             trackedThenables = thenable.displayName;
             var ioInfo = {
@@ -5265,25 +5264,43 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
         return mountDeferredValueImpl(hook, value, initialValue);
     }
     function updateDeferredValue(value, initialValue) {
-        var hook = updateWorkInProgressHook();
-        return updateDeferredValueImpl(hook, currentHook.memoizedState, value, initialValue);
+        var hook = updateWorkInProgressHook(), prevState = currentHook.memoizedState;
+        return updateDeferredValueImpl(hook, prevState.value, prevState.isInitial, value, initialValue);
     }
     function rerenderDeferredValue(value, initialValue) {
         var hook = updateWorkInProgressHook();
-        return null === currentHook ? mountDeferredValueImpl(hook, value, initialValue) : updateDeferredValueImpl(hook, currentHook.memoizedState, value, initialValue);
+        if (null === currentHook) return mountDeferredValueImpl(hook, value, initialValue);
+        var prevState = currentHook.memoizedState;
+        return updateDeferredValueImpl(hook, prevState.value, prevState.isInitial, value, initialValue);
     }
     function mountDeferredValueImpl(hook, value, initialValue) {
-        if (void 0 === initialValue || 0 !== (renderLanes & 1073741824) && 0 === (workInProgressRootRenderLanes & 261930)) return hook.memoizedState = value;
-        hook.memoizedState = initialValue;
+        if (void 0 === initialValue || objectIs(value, initialValue) || 0 !== (renderLanes & 1073741824) && 0 === (workInProgressRootRenderLanes & 261930)) return hook.memoizedState = {
+            value: value,
+            isInitial: !1
+        }, value;
+        hook.memoizedState = {
+            value: initialValue,
+            isInitial: !0
+        };
         hook = requestDeferredLane();
         currentlyRenderingFiber.lanes |= hook;
         workInProgressRootSkippedLanes |= hook;
         return initialValue;
     }
-    function updateDeferredValueImpl(hook, prevValue, value, initialValue) {
+    function updateDeferredValueImpl(hook, prevValue, prevIsInitial, value, initialValue) {
+        if (prevIsInitial) {
+            if (objectIs(value, prevValue)) return hook.memoizedState = {
+                value: value,
+                isInitial: !1
+            }, value;
+            if (void 0 !== initialValue) return hook = mountDeferredValueImpl(hook, value, initialValue), objectIs(hook, prevValue) || (didReceiveUpdate = !0), hook;
+        }
         if (objectIs(value, prevValue)) return value;
         if (null !== currentTreeHiddenStackCursor.current) return hook = mountDeferredValueImpl(hook, value, initialValue), objectIs(hook, prevValue) || (didReceiveUpdate = !0), hook;
-        if (0 === (renderLanes & 106) || 0 !== (renderLanes & 1073741824) && 0 === (workInProgressRootRenderLanes & 261930)) return didReceiveUpdate = !0, hook.memoizedState = value;
+        if (0 === (renderLanes & 106) || 0 !== (renderLanes & 1073741824) && 0 === (workInProgressRootRenderLanes & 261930)) return didReceiveUpdate = !0, hook.memoizedState = {
+            value: value,
+            isInitial: !1
+        }, value;
         hook = requestDeferredLane();
         currentlyRenderingFiber.lanes |= hook;
         workInProgressRootSkippedLanes |= hook;
@@ -7660,10 +7677,6 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
         for(; null !== nextEffect;){
             var fiber = nextEffect, finishedWork = fiber, isViewTransitionEligible = isViewTransitionEligible$jscomp$0, current = finishedWork.alternate, flags = finishedWork.flags;
             switch(finishedWork.tag){
-                case 0:
-                case 11:
-                case 15:
-                    break;
                 case 1:
                     0 !== (flags & 1024) && null !== current && commitClassSnapshot(finishedWork, current);
                     break;
@@ -7681,6 +7694,9 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
                         }
                     }
                     break;
+                case 0:
+                case 11:
+                case 15:
                 case 5:
                 case 26:
                 case 27:
@@ -8026,7 +8042,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
                 if (isDevToolsPresent) if (null !== inProgressLanes && null !== inProgressRoot) restorePendingUpdaters(inProgressRoot, inProgressLanes);
                 else throw Error("Expected finished root and lanes to be set. This is a bug in React.");
                 var retry = resolveRetryWakeable.bind(null, finishedWork, wakeable);
-                wakeable.then(retry, retry);
+                attachContextPreservingListener(wakeable, retry);
             }
         });
     }
@@ -8076,8 +8092,8 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
             case 14:
             case 15:
                 if (flags & 4 && (current = finishedWork.updateQueue, current = null !== current ? current.events : null, null !== current)) for(var ii = 0; ii < current.length; ii++){
-                    var _eventPayloads$ii2 = current[ii];
-                    _eventPayloads$ii2.ref.impl = _eventPayloads$ii2.nextImpl;
+                    var _eventPayloads$ii = current[ii];
+                    _eventPayloads$ii.ref.impl = _eventPayloads$ii.nextImpl;
                 }
                 recursivelyTraverseMutationEffects(root, finishedWork, lanes);
                 commitReconciliationEffects(finishedWork);
@@ -8111,8 +8127,8 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
                                 break a;
                             case "link":
                                 if (ii = getHydratableHoistableCache("link", "href", flags).get(root + (lanes.href || ""))) {
-                                    for(_eventPayloads$ii2 = 0; _eventPayloads$ii2 < ii.length; _eventPayloads$ii2++)if (current = ii[_eventPayloads$ii2], current.getAttribute("href") === (null == lanes.href || "" === lanes.href ? null : lanes.href) && current.getAttribute("rel") === (null == lanes.rel ? null : lanes.rel) && current.getAttribute("title") === (null == lanes.title ? null : lanes.title) && current.getAttribute("crossorigin") === (null == lanes.crossOrigin ? null : lanes.crossOrigin)) {
-                                        ii.splice(_eventPayloads$ii2, 1);
+                                    for(_eventPayloads$ii = 0; _eventPayloads$ii < ii.length; _eventPayloads$ii++)if (current = ii[_eventPayloads$ii], current.getAttribute("href") === (null == lanes.href || "" === lanes.href ? null : lanes.href) && current.getAttribute("rel") === (null == lanes.rel ? null : lanes.rel) && current.getAttribute("title") === (null == lanes.title ? null : lanes.title) && current.getAttribute("crossorigin") === (null == lanes.crossOrigin ? null : lanes.crossOrigin)) {
+                                        ii.splice(_eventPayloads$ii, 1);
                                         break b;
                                     }
                                 }
@@ -8122,8 +8138,8 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
                                 break;
                             case "meta":
                                 if (ii = getHydratableHoistableCache("meta", "content", flags).get(root + (lanes.content || ""))) {
-                                    for(_eventPayloads$ii2 = 0; _eventPayloads$ii2 < ii.length; _eventPayloads$ii2++)if (current = ii[_eventPayloads$ii2], checkAttributeStringCoercion(lanes.content, "content"), current.getAttribute("content") === (null == lanes.content ? null : "" + lanes.content) && current.getAttribute("name") === (null == lanes.name ? null : lanes.name) && current.getAttribute("property") === (null == lanes.property ? null : lanes.property) && current.getAttribute("http-equiv") === (null == lanes.httpEquiv ? null : lanes.httpEquiv) && current.getAttribute("charset") === (null == lanes.charSet ? null : lanes.charSet)) {
-                                        ii.splice(_eventPayloads$ii2, 1);
+                                    for(_eventPayloads$ii = 0; _eventPayloads$ii < ii.length; _eventPayloads$ii++)if (current = ii[_eventPayloads$ii], checkAttributeStringCoercion(lanes.content, "content"), current.getAttribute("content") === (null == lanes.content ? null : "" + lanes.content) && current.getAttribute("name") === (null == lanes.name ? null : lanes.name) && current.getAttribute("property") === (null == lanes.property ? null : lanes.property) && current.getAttribute("http-equiv") === (null == lanes.httpEquiv ? null : lanes.httpEquiv) && current.getAttribute("charset") === (null == lanes.charSet ? null : lanes.charSet)) {
+                                        ii.splice(_eventPayloads$ii, 1);
                                         break b;
                                     }
                                 }
@@ -8187,10 +8203,10 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
                 ii = pushNestedEffectDurations();
                 viewTransitionMutationContext = !1;
                 tagCaches = null;
-                _eventPayloads$ii2 = currentHoistableRoot;
+                _eventPayloads$ii = currentHoistableRoot;
                 currentHoistableRoot = getHoistableRoot(root.containerInfo);
                 recursivelyTraverseMutationEffects(root, finishedWork, lanes);
-                currentHoistableRoot = _eventPayloads$ii2;
+                currentHoistableRoot = _eventPayloads$ii;
                 commitReconciliationEffects(finishedWork);
                 if (flags & 4 && null !== current && current.memoizedState.isDehydrated) try {
                     runWithFiberInDEV(finishedWork, commitHydratedContainer, root.containerInfo);
@@ -8233,18 +8249,18 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
                 break;
             case 22:
                 ii = null !== finishedWork.memoizedState;
-                _eventPayloads$ii2 = null !== current && null !== current.memoizedState;
+                _eventPayloads$ii = null !== current && null !== current.memoizedState;
                 var prevOffscreenSubtreeIsHidden = offscreenSubtreeIsHidden, prevOffscreenSubtreeWasHidden = offscreenSubtreeWasHidden, _prevOffscreenDirectParentIsHidden2 = offscreenDirectParentIsHidden;
                 offscreenSubtreeIsHidden = prevOffscreenSubtreeIsHidden || ii;
                 offscreenDirectParentIsHidden = _prevOffscreenDirectParentIsHidden2 || ii;
-                offscreenSubtreeWasHidden = prevOffscreenSubtreeWasHidden || _eventPayloads$ii2;
+                offscreenSubtreeWasHidden = prevOffscreenSubtreeWasHidden || _eventPayloads$ii;
                 recursivelyTraverseMutationEffects(root, finishedWork, lanes);
                 offscreenSubtreeWasHidden = prevOffscreenSubtreeWasHidden;
                 offscreenDirectParentIsHidden = _prevOffscreenDirectParentIsHidden2;
                 offscreenSubtreeIsHidden = prevOffscreenSubtreeIsHidden;
-                _eventPayloads$ii2 && !ii && !prevOffscreenSubtreeIsHidden && !prevOffscreenSubtreeWasHidden && (finishedWork.mode & ProfileMode) !== NoMode && 0 <= componentEffectStartTime && 0 <= componentEffectEndTime && 0.05 < componentEffectEndTime - componentEffectStartTime && logComponentReappeared(finishedWork, componentEffectStartTime, componentEffectEndTime);
+                _eventPayloads$ii && !ii && !prevOffscreenSubtreeIsHidden && !prevOffscreenSubtreeWasHidden && (finishedWork.mode & ProfileMode) !== NoMode && 0 <= componentEffectStartTime && 0 <= componentEffectEndTime && 0.05 < componentEffectEndTime - componentEffectStartTime && logComponentReappeared(finishedWork, componentEffectStartTime, componentEffectEndTime);
                 commitReconciliationEffects(finishedWork);
-                flags & 8192 && (root = finishedWork.stateNode, root._visibility = ii ? root._visibility & ~OffscreenVisible : root._visibility | OffscreenVisible, !ii || null === current || _eventPayloads$ii2 || offscreenSubtreeIsHidden || offscreenSubtreeWasHidden || (root = IncludeHostSingletons, lanes = _eventPayloads$ii2 || offscreenSubtreeWasHidden, current = offscreenSubtreeIsHidden, _eventPayloads$ii2 = offscreenSubtreeWasHidden, offscreenSubtreeIsHidden = ii || offscreenSubtreeIsHidden, offscreenSubtreeWasHidden = lanes, recursivelyTraverseDisappearLayoutEffects(finishedWork, root), (finishedWork.mode & ProfileMode) !== NoMode && 0 <= componentEffectStartTime && 0 <= componentEffectEndTime && 0.05 < componentEffectEndTime - componentEffectStartTime && logComponentTrigger(finishedWork, componentEffectStartTime, componentEffectEndTime, "Disconnect"), offscreenSubtreeIsHidden = current, offscreenSubtreeWasHidden = _eventPayloads$ii2), !ii && offscreenDirectParentIsHidden || hideOrUnhideAllChildren(finishedWork, ii));
+                flags & 8192 && (root = finishedWork.stateNode, root._visibility = ii ? root._visibility & ~OffscreenVisible : root._visibility | OffscreenVisible, !ii || null === current || _eventPayloads$ii || offscreenSubtreeIsHidden || offscreenSubtreeWasHidden || (root = IncludeHostSingletons, lanes = _eventPayloads$ii || offscreenSubtreeWasHidden, current = offscreenSubtreeIsHidden, _eventPayloads$ii = offscreenSubtreeWasHidden, offscreenSubtreeIsHidden = ii || offscreenSubtreeIsHidden, offscreenSubtreeWasHidden = lanes, recursivelyTraverseDisappearLayoutEffects(finishedWork, root), (finishedWork.mode & ProfileMode) !== NoMode && 0 <= componentEffectStartTime && 0 <= componentEffectEndTime && 0.05 < componentEffectEndTime - componentEffectStartTime && logComponentTrigger(finishedWork, componentEffectStartTime, componentEffectEndTime, "Disconnect"), offscreenSubtreeIsHidden = current, offscreenSubtreeWasHidden = _eventPayloads$ii), !ii && offscreenDirectParentIsHidden || hideOrUnhideAllChildren(finishedWork, ii));
                 flags & 4 && (root = finishedWork.updateQueue, null !== root && (lanes = root.retryQueue, null !== lanes && (root.retryQueue = null, attachSuspenseRetryListeners(finishedWork, lanes))));
                 break;
             case 19:
@@ -8256,12 +8272,12 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
                 flags & 512 && (offscreenSubtreeWasHidden || null === current || safelyDetachRef(current, current.return));
                 flags = pushMutationContext();
                 ii = inUpdateViewTransition;
-                _eventPayloads$ii2 = (lanes & 335544064) === lanes;
+                _eventPayloads$ii = (lanes & 335544064) === lanes;
                 prevOffscreenSubtreeIsHidden = finishedWork.memoizedProps;
-                inUpdateViewTransition = _eventPayloads$ii2 && "none" !== getViewTransitionClassName(prevOffscreenSubtreeIsHidden.default, prevOffscreenSubtreeIsHidden.update);
+                inUpdateViewTransition = _eventPayloads$ii && "none" !== getViewTransitionClassName(prevOffscreenSubtreeIsHidden.default, prevOffscreenSubtreeIsHidden.update);
                 recursivelyTraverseMutationEffects(root, finishedWork, lanes);
                 commitReconciliationEffects(finishedWork);
-                _eventPayloads$ii2 && null !== current && viewTransitionMutationContext && (finishedWork.flags |= 4);
+                _eventPayloads$ii && null !== current && viewTransitionMutationContext && (finishedWork.flags |= 4);
                 inUpdateViewTransition = ii;
                 viewTransitionMutationContext = flags;
                 break;
@@ -9100,19 +9116,22 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
         return !0;
     }
     function markRootSuspended(root, suspendedLanes, spawnedLane, didAttemptEntireTree) {
-        suspendedLanes = getEntangledLanes(root, suspendedLanes);
-        suspendedLanes &= ~workInProgressRootPingedLanes;
-        suspendedLanes &= ~workInProgressRootInterleavedUpdatedLanes;
+        var entangledLanes = getEntangledLanes(root, suspendedLanes), prewarmedLanes = 0;
+        0 !== (entangledLanes & 1073741824) ? prewarmedLanes = entangledLanes & ~(suspendedLanes | 1073741824) : suspendedLanes = entangledLanes;
+        entangledLanes = workInProgressRootPingedLanes | workInProgressRootInterleavedUpdatedLanes;
+        suspendedLanes &= ~entangledLanes;
+        prewarmedLanes &= ~entangledLanes;
         root.suspendedLanes |= suspendedLanes;
         root.pingedLanes &= ~suspendedLanes;
-        didAttemptEntireTree && (root.warmLanes |= suspendedLanes);
+        didAttemptEntireTree && (root.warmLanes = root.warmLanes | suspendedLanes | prewarmedLanes);
         didAttemptEntireTree = root.expirationTimes;
-        for(var lanes = suspendedLanes; 0 < lanes;){
-            var index = 31 - clz32(lanes), lane = 1 << index;
-            didAttemptEntireTree[index] = -1;
-            lanes &= ~lane;
+        for(prewarmedLanes = suspendedLanes; 0 < prewarmedLanes;){
+            entangledLanes = 31 - clz32(prewarmedLanes);
+            var lane = 1 << entangledLanes;
+            didAttemptEntireTree[entangledLanes] = -1;
+            prewarmedLanes &= ~lane;
         }
-        0 !== spawnedLane && markSpawnedDeferredLane(root, spawnedLane, suspendedLanes);
+        0 !== spawnedLane && 0 !== (suspendedLanes & 261930) && markSpawnedDeferredLane(root, spawnedLane, suspendedLanes);
     }
     function flushSyncWork$1() {
         return (executionContext & (RenderContext | CommitContext)) === NoContext ? (flushSyncWorkAcrossRoots_impl(0, !1), !1) : !0;
@@ -9217,7 +9236,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
         0 !== (lanes & 62914560) && 0 !== (animatingLanes & 62914560) && (setCurrentTrackFromLanes(4194304), logAnimatingPhase(retryClampTime, renderStartTime, animatingTask));
         0 !== (lanes & 2080374784) && 0 !== (animatingLanes & 2080374784) && (setCurrentTrackFromLanes(268435456), logAnimatingPhase(idleClampTime, renderStartTime, animatingTask));
         previousRenderStartTime = root.timeoutHandle;
-        previousRenderStartTime !== noTimeout && (root.timeoutHandle = noTimeout, cancelTimeout(previousRenderStartTime));
+        previousRenderStartTime !== noTimeout && (root.timeoutHandle = noTimeout, cancelTimeout(previousRenderStartTime), previousRenderStartTime = pendingEffectsLanes, root.pingedLanes |= root.suspendedLanes & previousRenderStartTime, root.warmLanes &= ~previousRenderStartTime);
         previousRenderStartTime = root.cancelPendingCommit;
         null !== previousRenderStartTime && (root.cancelPendingCommit = null, previousRenderStartTime());
         pendingEffectsLanes = 0;
@@ -9945,7 +9964,20 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
             var threadIDs = new Set();
             pingCache.set(wakeable, threadIDs);
         } else threadIDs = pingCache.get(wakeable), void 0 === threadIDs && (threadIDs = new Set(), pingCache.set(wakeable, threadIDs));
-        threadIDs.has(lanes) || (workInProgressRootDidAttachPingListener = !0, threadIDs.add(lanes), pingCache = pingSuspendedRoot.bind(null, root, wakeable, lanes), isDevToolsPresent && restorePendingUpdaters(root, lanes), wakeable.then(pingCache, pingCache));
+        threadIDs.has(lanes) || (workInProgressRootDidAttachPingListener = !0, threadIDs.add(lanes), pingCache = pingSuspendedRoot.bind(null, root, wakeable, lanes), isDevToolsPresent && restorePendingUpdaters(root, lanes), attachContextPreservingListener(wakeable, pingCache));
+    }
+    function attachContextPreservingListener(wakeable, listener) {
+        if ("function" !== typeof Promise || null !== ReactSharedInternals.actQueue || isConcurrentActEnvironment()) wakeable.then(listener, listener);
+        else {
+            var resolve = noop$1;
+            new Promise(function(r) {
+                resolve = r;
+            }).then(listener);
+            listener = function() {
+                return resolve();
+            };
+            wakeable.then(listener, listener);
+        }
     }
     function pingSuspendedRoot(root, wakeable, pingedLanes) {
         var pingCache = root.pingCache;
@@ -9980,7 +10012,9 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
                 retryCache = boundaryFiber.stateNode;
                 break;
             case 22:
-                retryCache = boundaryFiber.stateNode._retryCache;
+                retryCache = boundaryFiber.stateNode;
+                if (null === retryCache) return;
+                retryCache = retryCache._retryCache;
                 break;
             default:
                 throw Error("Pinged unknown suspense boundary type. This is probably a bug in React.");
@@ -10372,7 +10406,10 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
                         case ANIMATION_START:
                             SyntheticEventCtor = SyntheticAnimationEvent;
                             break;
+                        case TRANSITION_CANCEL:
                         case TRANSITION_END:
+                        case TRANSITION_RUN:
+                        case TRANSITION_START:
                             SyntheticEventCtor = SyntheticTransitionEvent;
                             break;
                         case "scroll":
@@ -11852,9 +11889,9 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
         do {
             var nextNode = node.nextSibling;
             1 === node.nodeType ? isHidden ? (node._stashedDisplay = node.style.display, node.style.display = "none") : (node.style.display = node._stashedDisplay || "", "" === node.getAttribute("style") && node.removeAttribute("style")) : 3 === node.nodeType && (isHidden ? (node._stashedText = node.nodeValue, node.nodeValue = "") : node.nodeValue = node._stashedText || "");
-            if (nextNode && 8 === nextNode.nodeType) if (node = nextNode.data, node === SUSPENSE_END_DATA) if (0 === suspenseInstance) break;
+            if (nextNode && 8 === nextNode.nodeType) if (node = nextNode.data, node === SUSPENSE_END_DATA || node === ACTIVITY_END_DATA) if (0 === suspenseInstance) break;
             else suspenseInstance--;
-            else node !== SUSPENSE_START_DATA && node !== SUSPENSE_PENDING_START_DATA && node !== SUSPENSE_QUEUED_START_DATA && node !== SUSPENSE_FALLBACK_START_DATA || suspenseInstance++;
+            else node !== SUSPENSE_START_DATA && node !== SUSPENSE_PENDING_START_DATA && node !== SUSPENSE_QUEUED_START_DATA && node !== SUSPENSE_FALLBACK_START_DATA && node !== ACTIVITY_START_DATA || suspenseInstance++;
             node = nextNode;
         }while (node)
     }
@@ -11950,7 +11987,23 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
                     cause: error
                 });
             case "InvalidStateError":
-                if ("View transition was skipped because document visibility state is hidden." === error.message || "Skipping view transition because document visibility state has become hidden." === error.message || "Skipping view transition because viewport size changed." === error.message || "Transition was aborted because of invalid state" === error.message) return null;
+                switch(error.message){
+                    case "Transition was aborted because of invalid state":
+                    case "Transition was aborted because of invalid state.":
+                    case "Transition was aborted because of invalid state. Document hidden":
+                    case "Transition was aborted because of invalid state. Viewport size changed":
+                    case "Skipped ViewTransition due to document being hidden":
+                    case "Skipped view transition due to viewport resize":
+                    case "View transition was skipped because document visibility state is hidden.":
+                    case "Skipping view transition because document visibility state has become hidden.":
+                    case "Skipping view transition because viewport size changed.":
+                        return null;
+                    case "Transition was aborted because of invalid state. Snapshot capture failed":
+                    case "Transition was aborted because of invalid state. Animation start failed":
+                        return Error("A ViewTransition could not start. This usually means that two elements have the same view-transition-name at the same time. Check the console for details.", {
+                            cause: error
+                        });
+                }
         }
         return error;
     }
@@ -16165,6 +16218,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
         cacheSignal: function() {
             return readContext(CacheContext).controller.signal;
         },
+        units: null,
         getOwner: function() {
             return current;
         }
@@ -16676,7 +16730,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
     };
     (function() {
         var isomorphicReactPackageVersion = React.version;
-        if ("19.3.0-canary-278794d7-20261002" !== isomorphicReactPackageVersion) throw Error('Incompatible React versions: The "react" and "react-dom" packages must have the exact same version. Instead got:\n  - react:      ' + (isomorphicReactPackageVersion + "\n  - react-dom:  19.3.0-canary-278794d7-20261002\nLearn more: https://react.dev/warnings/version-mismatch"));
+        if ("19.3.0-canary-89d7b2b4-20261123" !== isomorphicReactPackageVersion) throw Error('Incompatible React versions: The "react" and "react-dom" packages must have the exact same version. Instead got:\n  - react:      ' + (isomorphicReactPackageVersion + "\n  - react-dom:  19.3.0-canary-89d7b2b4-20261123\nLearn more: https://react.dev/warnings/version-mismatch"));
     })();
     "function" === typeof Map && null != Map.prototype && "function" === typeof Map.prototype.forEach && "function" === typeof Set && null != Set.prototype && "function" === typeof Set.prototype.clear && "function" === typeof Set.prototype.forEach || console.error("React depends on Map and Set built-in types. Make sure that you load a polyfill in older browsers. https://react.dev/link/react-polyfills");
     ReactDOMSharedInternals.findDOMNode = function(componentOrElement) {
@@ -16694,10 +16748,10 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
     if (!function() {
         var internals = {
             bundleType: 1,
-            version: "19.3.0-canary-278794d7-20261002",
+            version: "19.3.0-canary-89d7b2b4-20261123",
             rendererPackageName: "react-dom",
             currentDispatcherRef: ReactSharedInternals,
-            reconcilerVersion: "19.3.0-canary-278794d7-20261002"
+            reconcilerVersion: "19.3.0-canary-89d7b2b4-20261123"
         };
         internals.overrideHookState = overrideHookState;
         internals.overrideHookStateDeletePath = overrideHookStateDeletePath;
@@ -16751,10 +16805,9 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
         listenToAllSupportedEvents(container);
         return new ReactDOMHydrationRoot(initialChildren);
     };
-    exports.version = "19.3.0-canary-278794d7-20261002";
+    exports.version = "19.3.0-canary-89d7b2b4-20261123";
     "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
 }();
-}),
-]);
+})]);
 
 //# sourceMappingURL=1daa_next_dist_compiled_react-dom_cjs_react-dom-client_development_0mp0cp_t-ezj9.js.map
