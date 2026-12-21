@@ -18,7 +18,7 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://wavex-1.onrender.com",
+        "EXPO_PUBLIC_API_URL": "https://gorgeous-hamlet-existing.ngrok-free.dev",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "436498550744-8naoh3n6ib747hd6uu27aqf3meuj24n8.apps.googleusercontent.com"
       },
       "android": {
@@ -30,7 +30,7 @@
     },
     "production": {
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://wavex-1.onrender.com",
+        "EXPO_PUBLIC_API_URL": "https://gorgeous-hamlet-existing.ngrok-free.dev",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "436498550744-8naoh3n6ib747hd6uu27aqf3meuj24n8.apps.googleusercontent.com"
       },
       "android": {

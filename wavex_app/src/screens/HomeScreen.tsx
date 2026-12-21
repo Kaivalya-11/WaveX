@@ -74,8 +74,7 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist, onOpenSettings }: 
     loadHome();
   }, []);
 
-  const heroTrack = featuredTracks[0] || FEATURED_TRACK;
-  const featuredLiked = likedIds.has(heroTrack.id);
+  const featuredLiked = likedIds.has(FEATURED_TRACK.id);
   const blastPair = featuredTracks.slice(0, 2);
   const topTrending = featuredTracks.slice(0, 10);
 
@@ -198,10 +197,10 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist, onOpenSettings }: 
         <TouchableOpacity
           style={[styles.heroCard, cardStyle]}
           activeOpacity={0.9}
-          onPress={() => playTrack(heroTrack, featuredTracks)}
+          onPress={() => playTrack(FEATURED_TRACK, featuredTracks)}
         >
           <Image
-            source={{ uri: getHighResCoverUrl(heroTrack.cover, heroTrack.id) }}
+            source={{ uri: getHighResCoverUrl(FEATURED_TRACK.cover, FEATURED_TRACK.id) }}
             style={styles.heroImage}
             resizeMode="cover"
           />
@@ -215,7 +214,7 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist, onOpenSettings }: 
               style={styles.heroGlassBtn}
               onPress={(e) => {
                 e.stopPropagation();
-                toggleLike(heroTrack);
+                toggleLike(FEATURED_TRACK);
               }}
             >
               <Heart
@@ -229,10 +228,10 @@ export function HomeScreen({ onAddToPlaylist, onSearchArtist, onOpenSettings }: 
           <View style={styles.heroBottomRow}>
             <View style={styles.heroTextCol}>
               <Text style={styles.heroTitle} numberOfLines={1}>
-                {heroTrack.title}
+                {FEATURED_TRACK.title}
               </Text>
               <Text style={styles.heroSub} numberOfLines={1}>
-                {heroTrack.artist}
+                {FEATURED_TRACK.artist}
               </Text>
             </View>
 
